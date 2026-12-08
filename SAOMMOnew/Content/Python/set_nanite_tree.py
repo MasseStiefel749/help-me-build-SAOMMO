@@ -5,13 +5,26 @@ The only supported LOD-building surface in a commandlet
 (unreal.EditorStaticMeshLibrary.set_lods / StaticMeshEditorSubsystem) is NOT
 available headless - the subsystem is None, get_lod_count() returns -1
 (Evidence: Engine/Plugins/Editor/EditorScriptingUtilities/.../
-EditorStaticMeshLibrary.cpp:83-85 forwards to the subsystem and returns -1).
-Nanite on the other hand is a plain UStaticMesh property
-(Engine/Source/Runtime/Runtime/Engine/Classes/Engine/StaticMesh.h:745-746
-FMeshNaniteSettings NaniteSettings, UPROPERTY EditAnywhere) and
-unreal.UObject.set_editor_property() runs Pre/PostEditChange, which triggers
-UStaticMesh::Build() incl. the Nanite build
-(Engine/.../Private/StaticMesh.cpp:5447-5462).
+EditorStaticMeshLibrary.cpp:83-85 and 341-345 forward to
+GEditor->GetEditorSubsystem<UStaticMeshEditorSubsystem>() and return -1 when
+the subsystem is missing; measured headless: subsystem -> None,
+get_lod_count -> -1). Nanite on the other hand is a plain UStaticMesh property
+(Engine/Source/Runtime/Engine/Classes/Engine/StaticMesh.h:745-746
+FMeshNaniteSettings NaniteSettings, UPROPERTY EditAnywhere; FMeshNaniteSettings
+bEnabled -> Python 'enabled', EngineTypes.h:3284-3286) and it survives an
+EditorAssetLibrary.save_asset + fresh-process readback.
+
+Expected side effect (documented, NOT a failure): with Nanite on, the render
+data LOD0 is REPLACED by the Nanite fallback mesh
+(Engine/Source/Developer/MeshBuilder/Private/StaticMeshBuilder.cpp:201-206 and
+634-719; fallback size from Nanite::CorrectFallbackSettings,
+Engine/Source/Developer/MeshBuilderCommon/Private/NaniteHelper.cpp:18-23 with
+FallbackTarget=Auto). get_num_triangles(0) therefore drops from 1072213 to the
+fallback count (measured 4171) while the full geometry stays intact: the
+Nanite build input is still 1072213 triangles (get_num_nanite_triangles()).
+Non-Nanite render paths (SM5 / r.Nanite.Off / ray-tracing fallback) would show
+that simplified fallback; the project runs PCD3D_SM6, where the Nanite path is
+used.
 
 Modes (env SAOMMO_NANITE_MODE):
   apply   (default) - set nanite_settings.enabled=True if needed, save asset
@@ -56,8 +69,10 @@ def main():
     tris_before = mesh.get_num_triangles(0)
     ns_before = mesh.get_editor_property("nanite_settings")
     nanite_tris_before = mesh.get_num_nanite_triangles()
-    log("BEFORE: lods=%d tris=%d nanite_enabled=%s nanite_tris=%d" % (
+    log("BEFORE: lods=%d lod0_rendertris=%d nanite_enabled=%s nanite_tris=%d" % (
         lods_before, tris_before, ns_before.enabled, nanite_tris_before))
+    log("(lod0_rendertris is the Nanite FALLBACK mesh once Nanite is on - "
+        "see module docstring; full geometry = nanite_tris)")
 
     ok = True
 
@@ -98,25 +113,45 @@ def main():
     if ns2.enabled is not True:
         log("FAIL: nanite_settings.enabled != True")
         ok = False
-    if nanite_tris2 <= 0:
-        log("FAIL: no Nanite data built (get_num_nanite_triangles()==0)")
+    if nanite_tris2 != EXPECTED_TRIS:
+        log("FAIL: Nanite input triangle count %d != expected %d "
+            "(source geometry changed?)" % (nanite_tris2, EXPECTED_TRIS))
         ok = False
-    if lods2 != 1 or tris2 != EXPECTED_TRIS:
-        log("FAIL: mesh metrics changed unexpectedly (lods=%d tris=%d)" % (lods2, tris2))
+    else:
+        log("geometry intact: Nanite build input = %d triangles (= pre-change "
+            "LOD0 count), nanite_verts=%d" % (
+                nanite_tris2, mesh2.get_num_nanite_vertices()))
+    if lods2 != 1:
+        log("FAIL: LOD count changed (lods=%d)" % lods2)
         ok = False
+    if not (0 < tris2 <= EXPECTED_TRIS):
+        log("FAIL: lod0 render data out of range: %d" % tris2)
+        ok = False
+    else:
+        log("lod0 render data = %d tris = Nanite fallback mesh (expected with "
+            "FallbackTarget=Auto; full detail comes from Nanite)" % tris2)
 
     # --- 4) collision + materials (independent of Nanite) --------------
+    # Only nanite_settings was written; UStaticMesh has no collision property
+    # exposed to Python (collision lives in the untouched UBodySetup/UBX box -
+    # 'collision_trace_flag' is a BodySetup property, not a StaticMesh one).
     try:
-        coll_flag = mesh2.get_editor_property("collision_trace_flag")
-        log("collision_trace_flag (unchanged, Nanite-independent) = %r" % coll_flag)
+        log("lod_for_collision (read-only) = %r" %
+            mesh2.get_editor_property("lod_for_collision"))
     except Exception as e:
-        log("collision_trace_flag read err %r" % e)
+        log("lod_for_collision read err %r" % e)
+    log("collision untouched by design: only nanite_settings.enabled was "
+        "written, UBodySetup/UBX box collision not part of the change")
     try:
         slots = mesh2.get_editor_property("static_materials")
         for i, sm in enumerate(slots):
             mat = sm.material_interface
             log("slot[%d] name=%s material=%s" % (
                 i, sm.material_slot_name, mat.get_path_name() if mat else None))
+        if len(slots) != 3 or mesh2.get_num_sections(0) != 3:
+            log("FAIL: expected 3 material slots / 3 LOD0 sections (got %d / %d)" % (
+                len(slots), mesh2.get_num_sections(0)))
+            ok = False
     except Exception as e:
         log("material slot read err %r" % e)
 
