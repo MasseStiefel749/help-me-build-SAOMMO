@@ -106,6 +106,19 @@ void AEnemy::Tick(float DeltaTime)
 	UpdateState(DeltaTime);
 }
 
+void AEnemy::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	// Cancel the attack-cooldown lambda explicitly. ClearAllTimersForObject()
+	// would NOT do this: a lambda timer binds to no object, so the manager
+	// cannot associate it with this actor - only the stored handle can.
+	if (UWorld* World = GetWorld())
+	{
+		World->GetTimerManager().ClearTimer(AttackCooldownHandle);
+	}
+
+	Super::EndPlay(EndPlayReason);
+}
+
 void AEnemy::UpdateState(float DeltaTime)
 {
 	const UWorld* World = GetWorld();
@@ -218,10 +231,11 @@ void AEnemy::PerformAttack()
 		PushAway(TargetPawn.Get(), GetActorLocation(), AttackKnockbackSpeed);
 		bAttackReady = false;
 		// Cooldown tied to the recover period (was SetTimerForNextTick = no cooldown).
+		// The handle is a member, not a discarded local: only then can Die()
+		// and EndPlay() cancel the lambda, which captures `this` raw.
 		if (UWorld* World = GetWorld())
 		{
-			FTimerHandle Handle;
-			World->GetTimerManager().SetTimer(Handle, [this]()
+			World->GetTimerManager().SetTimer(AttackCooldownHandle, [this]()
 			{
 				bAttackReady = true;
 			}, FMath::Max(0.1f, RecoverTime), false);
@@ -301,6 +315,13 @@ void AEnemy::Die()
 	}
 	bDead = true;
 	State = EEnemyState::Idle;
+
+	// Cancel the attack-cooldown lambda now: the corpse lives on for its
+	// lifespan, and nothing may write into this actor once it is destroyed.
+	if (UWorld* World = GetWorld())
+	{
+		World->GetTimerManager().ClearTimer(AttackCooldownHandle);
+	}
 
 	// Corpse handling: the capsule stops blocking (the player may walk
 	// through the body); Tick() skips the FSM once bDead. Lifespan below

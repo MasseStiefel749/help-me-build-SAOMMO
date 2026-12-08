@@ -332,3 +332,12 @@ Date: 2026-10-06 · Status: verifiziert (Build + Tests + Boot-Smoke GRÜN) · Br
 
 ## V4.3-Batch (2026-10-12, Branch fix/no-attack-with-open-inventory)
 - Angriff bei offenem Inventar unterdrueckt (IsInventoryOpen-Abfrage); 17/17 gruen (Run 20261012-100644). Unterdrueckungs-Zweig braucht Sicht-Test (I oeffnen, LMB, kein Schwung).
+
+
+## Gegner-Attack-Cooldown-Timer (2026-12-08, Branch main)
+- Defekt: `AEnemy::PerformAttack()` armte den Cooldown ueber einen LOKALEN `FTimerHandle`. Der Handle ging sofort verloren, der Timer war nie absagbar, und die Lambda-Closure fing `this` roh ein - bei `RecoverTime` (EditAnywhere bis 10 s) laeuft er laenger als die 2 s-Leichenlifespan und schreibt dann in freigegebenen Speicher.
+- Fix: Handle als Mitglied `AttackCooldownHandle`, `ClearTimer` in `Die()` UND in neuem `EndPlay()`-Override. `EndPlay` wird benoetigt, weil der Timer ausserhalb des Todes pfad existiert (Level-Abbau).
+- Bewusst NICHT umgesetzt, weil es bereits so war: `TargetPawn` ist schon `TWeakObjectPtr<APawn>` und per `IsValid()` geguardet. ChatGPT-Vorschlag `ClearAllTimersForObject(this)` waere NICHT gegriffen - ein Lambda-Timer ist an kein Objekt gebunden, nur der gespeicherte Handle erreicht ihn.
+- Neuer Test `SAOMMOnew.Enemies.CooldownTimerLifecycle`; 18/18 gruen (Run 20261208-172557), Stufen 0-5 GRUEN, Log-Scan 0 Verstoesse.
+- Dokumentierte Test-Luecke: der `EndPlay()`-Pfad ist in der Bare-World nicht abdeckbar. `AActor::RouteEndPlay()` ruft `EndPlay` nur bei `ActorHasBegunPlay`, und dort laeuft `BeginPlay` nie - `Destroy()` ueberspringt `EndPlay` also komplett. Im Spiel laeuft `BeginPlay`, dort greift der Pfad. Erreichbar erst mit einer Welt, die Play beginnt.
+- Keine Balance-, Lore- oder Sichtaenderung; Zeitwerte (Armed-Fenster, Cooldown, Recover) unveraendert.

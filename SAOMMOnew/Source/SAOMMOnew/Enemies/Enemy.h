@@ -5,6 +5,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Character.h"
 #include "CombatInterfaces.h"
+#include "Engine/TimerHandle.h"
 #include "Enemy.generated.h"
 
 class UAnimSequence;
@@ -104,6 +105,13 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "AI")
 	EEnemyState GetState() const { return State; }
 
+	/**
+	 *  Read-only view of the attack-cooldown timer. Nothing in gameplay needs
+	 *  it; it exists so tests can assert the handle is cancelled on death and
+	 *  teardown instead of outliving the actor.
+	 */
+	const FTimerHandle& GetAttackCooldownHandle() const { return AttackCooldownHandle; }
+
 protected:
 
 	/** Current behavior state. */
@@ -115,6 +123,14 @@ protected:
 
 	/** Attack cooldown guard. */
 	bool bAttackReady = true;
+
+	/**
+	 *  Handle of the attack-cooldown timer started in PerformAttack().
+	 *  It has to be a member (was a discarded local) so EndPlay() and Die()
+	 *  can cancel it: the lambda captures `this`, so a timer that outlives
+	 *  the actor would write into freed memory.
+	 */
+	FTimerHandle AttackCooldownHandle;
 
 	/** Last known player pawn, cached during detection. */
 	UPROPERTY()
@@ -136,6 +152,9 @@ protected:
 
 	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaTime) override;
+
+	/** Cancels the attack-cooldown timer before the actor goes away. */
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
 	virtual float TakeDamage(float Damage, const struct FDamageEvent& DamageEvent,
 		class AController* EventInstigator, AActor* DamageCauser) override;
