@@ -45,8 +45,12 @@ TEX_DIR = "/Game/Materials"
 SURFACE_MASTER = "/Game/Materials/M_CC0Surface"
 FOLIAGE_MASTER = "/Game/Materials/M_CC0Foliage"
 
-# weisse Engine-Textur als neutraler AO-Ersatz (AO=1), mehrere Kandidaten
+# weisse Textur als neutraler AO-Ersatz (AO=1). Zuerst die eigene neutrale
+# Karte aus #45 (1x1 weiss, sRGB=False); die Engine-Kandidaten sind
+# headless nicht ladbar (in #45 geprueft: alle None), bleiben aber als
+# Fallback stehen.
 WHITE_CANDIDATES = (
+    "/Game/Materials/T_Vegetation_AO_Neutral",
     "/Engine/EngineResources/WhiteTexture",
     "/Engine/EngineMaterials/DefaultWhiteTexture",
     "/Engine/EngineTextures/WhiteTexture",
