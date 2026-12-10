@@ -13,9 +13,11 @@ class UVerticalBox;
 
 /**
  *  Code-only pause overlay (standard Esc behavior): full-screen dimmer,
- *  "PAUSE" title, Resume + Quit buttons. Same no-Editor-asset pattern as
- *  the HUD and death screen. Visual layout stays a manual check; state
- *  transitions are automation-tested via the owning controller.
+ *  "PAUSE" title, Resume + Raytracing + Quit buttons. Same no-Editor-asset
+ *  pattern as the HUD and death screen. Visual layout stays a manual check;
+ *  state transitions are automation-tested via the owning controller. The
+ *  raytracing switch persists to the user config layer (row 39a) and is
+ *  round-trip tested in SAOMMORayTracingTests.cpp.
  */
 UCLASS(Blueprintable)
 class UPauseWidget : public UUserWidget
@@ -46,7 +48,13 @@ private:
 	void OnResumeClicked();
 
 	UFUNCTION()
+	void OnRayTracingClicked();
+
+	UFUNCTION()
 	void OnQuitClicked();
+
+	/** Current label of the raytracing switch ("RAYTRACING: EIN"/"AUS"). */
+	FString GetRayTracingLabel() const;
 
 	/** Full-screen dimmer. */
 	UPROPERTY()
@@ -54,6 +62,12 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<UButton> ResumeButton = nullptr;
+
+	UPROPERTY()
+	TObjectPtr<UButton> RayTracingButton = nullptr;
+
+	UPROPERTY()
+	TObjectPtr<UTextBlock> RayTracingLabelText = nullptr;
 
 	UPROPERTY()
 	TObjectPtr<UButton> QuitButton = nullptr;

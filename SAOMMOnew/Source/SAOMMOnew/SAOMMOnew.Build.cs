@@ -12,6 +12,9 @@ public class SAOMMOnew : ModuleRules
 			"Core",
 			"CoreUObject",
 			"Engine",
+			// RayTracingSettings.cpp reads GIsRHIInitialized (RHIGlobals.h) so
+			// the live raytracing switch is skipped when no RHI is up.
+			"RHI",
 			"InputCore",
 			"EnhancedInput",
 			"HeadMountedDisplay",

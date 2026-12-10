@@ -12,6 +12,7 @@
 #include "Components/VerticalBoxSlot.h"
 #include "Kismet/GameplayStatics.h"
 #include "Kismet/KismetSystemLibrary.h"
+#include "RayTracingSettings.h"
 #include "Styling/CoreStyle.h"
 
 void UPauseWidget::NativeConstruct()
@@ -68,6 +69,17 @@ void UPauseWidget::NativeConstruct()
 		ResumeButton->OnClicked.AddDynamic(this, &UPauseWidget::OnResumeClicked);
 		AddLine(ResumeButton, FMargin(0.0f, 24.0f, 0.0f, 6.0f));
 
+		// Raytracing switch (row 39a): built explicitly so the label block
+		// stays reachable for the click handler.
+		RayTracingLabelText = MakeText(GetRayTracingLabel(), 18, FLinearColor::White, true);
+		RayTracingButton = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), TEXT("RayTracingButton"));
+		RayTracingButton->SetBackgroundColor(FLinearColor(0.15f, 0.22f, 0.30f));
+		RayTracingButton->SetContent(RayTracingLabelText);
+		RayTracingButton->OnClicked.AddDynamic(this, &UPauseWidget::OnRayTracingClicked);
+		AddLine(RayTracingButton, FMargin(0.0f, 18.0f, 0.0f, 6.0f));
+		AddLine(MakeText(TEXT("Wechsel wirkt sofort, wenn Raytracing beim Start aktiv war."), 14, FLinearColor(0.58f, 0.65f, 0.72f)), FMargin(0.0f, 2.0f));
+		AddLine(MakeText(TEXT("Sonst wirkt er erst beim nächsten Spielstart."), 14, FLinearColor(0.58f, 0.65f, 0.72f)), FMargin(0.0f, 0.0f, 0.0f, 10.0f));
+
 		QuitButton = MakeButton(TEXT("BEENDEN"));
 		QuitButton->OnClicked.AddDynamic(this, &UPauseWidget::OnQuitClicked);
 		AddLine(QuitButton);
@@ -100,6 +112,21 @@ void UPauseWidget::OnResumeClicked()
 		PC->SetPause(false);
 	}
 	HidePause();
+}
+
+void UPauseWidget::OnRayTracingClicked()
+{
+	SAOMMORayTracing::SetEnabled(!SAOMMORayTracing::IsEnabled());
+
+	if (RayTracingLabelText)
+	{
+		RayTracingLabelText->SetText(FText::FromString(GetRayTracingLabel()));
+	}
+}
+
+FString UPauseWidget::GetRayTracingLabel() const
+{
+	return SAOMMORayTracing::IsEnabled() ? TEXT("RAYTRACING: EIN") : TEXT("RAYTRACING: AUS");
 }
 
 void UPauseWidget::OnQuitClicked()
