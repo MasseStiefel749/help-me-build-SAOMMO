@@ -152,11 +152,16 @@ needs a playtest stays open.
 - [ ] Blockout playable in VR and desktop camera modes — OPEN: PIE (#2) +
   headset proofs (#8).
 
-**§6 lighting (blockout state):** Sun + SkyLight + SkyAtmosphere exist;
-added a warm 3500 K accent point light over the Ruine Artifact niche.
-Per-zone tone (Brunnfeld warm vs wilderness cool vs ruin dim) cannot be
-expressed with a single directional light — belongs to a later atmosphere
-pass (backlog candidate).
+**§6 lighting (atmosphere pass, 2026-12-10, backlog #39b):** Sun +
+SkyLight + SkyAtmosphere + the warm 3500 K Ruine accent remain; the
+per-zone tone is now local. `lighting_pass.py` (headless) added 5
+shadowless MOVABLE point lights — Brunnfeld warm 4500 K ×2 (town centre
++ well), Grauwaldrand cool 9000 K ×2 over the traverse/spawn band, Ruine
+dim 7500 K ×1 beside the untouched accent. Evidence:
+`Saved/LightingPassResult.txt` `success=True`, second fresh-process run
+`kept-existing=5/5`, boot smoke green (run 20261210-102942). "Dappled"
+is NOT faked (needs gobo/IES — open follow-up); brightness tuning at F5
+= Simon (all values EditAnywhere).
 
 **§7 lore props (blockout state):** Done — 2 reconstruction scaffolds in
 Brunnfeld, blade rack with 3 practice blades at Klingenhof, blade-motif
@@ -206,7 +211,7 @@ state only; no spec requirement was changed.
 | Landmarks (§3) | `Well`, `Dummy` ×3, `Arch`, `BladeMonument` present; also `Checkpoint`, `PlayerStart` |
 | Zones (§2/§5) | zone identifiers `Brunnfeld`/`Klingenhof`/`Grauwaldrand`/`Ruine` in the map; 2 `EnemySpawner` zoned x 14000/15400 (Grauwaldrand) and x 17800 (Ruine approach), counts 2 + 1 = §5 ranges |
 | NavMesh (§1) | `NavMeshBoundsVolume` present, nav built + saved (R11, ADR-013e) |
-| Lighting (§6) | `SkyAtmosphere` + `PointLight` present (see §6 status above) |
+| Lighting (§6) | `Sun` + `SkyLight` + `SkyAtmosphere` + 6 point lights: warm 4500 K ×2 (Brunnfeld), cool 9000 K ×2 (Grauwaldrand), dim 7500 K (Ruine), warm 3500 K accent on the niche (see §6 status above) |
 | Lore props (§7) | `Content/Materials`: `MI_Ground037`/`MI_Rock063`/`MI_Planks009`/`MI_PracticeBlade` on parents `M_CC0Surface`/`M_CC0Metal`; meshes `SM_BladeRack_Klingenhof`/`SM_Barrel_Brunnfeld`/`SM_Bench_Brunnfeld`; labels `Rack`/`Barrel`/`Bench`/`PracticeBlade` in the map |
 | Milestones (§9) | executed: `03d0598` (dress+zone), `14a2975` (master material), `73ad69b`/`8027aea` (metal MI), `b7af0cb`/`7dd219b` (CC0 props + dress), `de0ab78` (blocking collision), `5b8729e` (nav rebuild) |
 

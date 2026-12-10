@@ -224,7 +224,7 @@ Concept (this document) versus the built `L_StartingReach`. Evidence = committed
 | Ruine interior structure (§6) | **not built** — the separate `L_StartingReach_Ruine.umap` is a template leftover (ThirdPerson/GameMode strings, no `PlayerStart`), quarantined by ADR-014a → backlog #26 | open (#26) |
 | Landmarks (spec §3) | well, 3 dummies, gate arch, blade monument placed — *visibility from zone entry* needs a playtest look | placement done; visibility → #2 |
 | Progression path (§7) | unverified — needs PIE traversal | open (#2) |
-| Per-zone atmosphere (§6) | one directional light for the whole map; Brunnfeld-warm / wilderness-cool / ruin-dim needs an atmosphere pass | open (backlog candidate) |
+| Per-zone atmosphere (§6) | 5 local point lights headless-placed by `Content/Python/lighting_pass.py`: Brunnfeld warm 4500 K ×2, Grauwaldrand cool 9000 K ×2, Ruine dim 7500 K ×1 beside the warm 3500 K accent; shadowless MOVABLE (Band 5 §10/17), readback `Saved/LightingPassResult.txt` `success=True` | done (#39b, `9fdf4de`); "dappled" gobo/IES follow-up + F5 tuning open |
 
 Terms and threat tiers in this document were checked against `../terminology.md` (Band 4 §19): Starting Reach / Brunnfeld-Gürtel, Safe → Low → Medium, and the place types match one-to-one. Band 4 §17's four working names match §3–§6 exactly; approvals still live in `../open-questions.md`.
 
