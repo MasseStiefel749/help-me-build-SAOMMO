@@ -1,9 +1,9 @@
-﻿# Ignore Unreal/Visual Studio build artifacts
+# Ignore Unreal/Visual Studio build artifacts
 Saved/
 Intermediate/
 DerivedDataCache/
 Binaries/
-Build/
+Build/**/FileOpenOrder/
 *.sln.user
 *.VC.db
 *.suo
@@ -31,3 +31,13 @@ BroadcastDeviceProviderRegistry.json
 # Python bytecode caches from Content/Python tooling (py_compile runs)
 __pycache__/
 *.pyc
+
+# Folders the AI rules treat as off-limits
+Backup/
+DashLibData/
+
+# Leftovers (also run: git rm --cached on the tracked ones)
+*.uproject.full.bak
+*.uproject.minimal
+UpgradeLog*.htm
+UpgradeLog*.XML

@@ -2,13 +2,16 @@
 
 Live code: `SAOMMOnew/` (Unreal Engine 5.8, C++). Docs may mention 5.4.4 historically — match the installed engine.
 
-## First read (in order)
+## Read on demand (not all up front)
 
-1. `SAOMMOnew/ki integration/projekt-ki-promts-6-of-6` (Band 6 — AI Development Manual, binding)
-2. `SAOMMOnew/ki integration/projekt-ki-promts-2-of-6` (Band 2 — Technical Architecture)
-3. The band matching the task (1 vision, 3 gameplay, 4 world, 5 art, 7 lore, 8 onboarding)
-4. Role prompt: `SAOMMOnew/ki integration/Docs/AI/agents/<role>.md`
-5. Local runtime: `SAOMMOnew/ki integration/Docs/AI/LOCAL-SETUP.md`
+Always: this file. Before any code change: Band 6 §10, after: §19/§20
+(`SAOMMOnew/ki integration/projekt-ki-promts-6-of-6`).
+Then only what the task needs:
+- Vision/scope: Band 1 (`projekt-ki-promts-1-of-6`, repo root only)
+- Architecture/VR/input/net: Band 2 · Gameplay/combat: Band 3
+- World/levels: Band 4 (use the `ki integration/` copy) · Art: Band 5 · Lore: Band 7
+- Role prompt: `SAOMMOnew/ki integration/Docs/AI/agents/<role>.md`
+- Local runtime (only for local models): `Docs/AI/LOCAL-SETUP.md`
 
 ## Hard rules (from Band 6)
 

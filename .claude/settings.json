@@ -1,0 +1,36 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(./SAOMMOnew/Binaries/**)",
+      "Read(./SAOMMOnew/Intermediate/**)",
+      "Read(./SAOMMOnew/DerivedDataCache/**)",
+      "Read(./SAOMMOnew/.vs/**)",
+      "Read(./SAOMMOnew/Backup/**)",
+      "Read(./SAOMMOnew/DashLibData/**)",
+      "Read(./SAOMMOnew/Saved/Autosaves/**)",
+      "Read(./SAOMMOnew/Saved/Crashes/**)",
+      "Read(./SAOMMOnew/Saved/Cooked/**)",
+      "Read(./SAOMMOnew/Saved/Packaged/**)",
+      "Read(./SAOMMOnew/Saved/StagedBuilds/**)",
+      "Read(./SAOMMOnew/Saved/Shaders/**)",
+      "Read(./SAOMMOnew/Saved/ShaderDebugInfo/**)",
+      "Read(./SAOMMOnew/Saved/Temp/**)",
+      "Read(./SAOMMOnew/Saved/MaterialStats/**)",
+      "Read(./SAOMMOnew/Saved/Collections/**)",
+      "Read(./SAOMMOnew/ArtSource/**/*.blend)",
+      "Read(./SAOMMOnew/ArtSource/**/*.fbx)",
+      "Read(./SAOMMOnew/ArtSource/**/*.png)",
+      "Read(./SAOMMOnew/ArtSource/**/*.jpg)",
+      "Read(./SAOMMOnew/Content/**/*.uasset)",
+      "Read(./SAOMMOnew/Content/**/*.umap)",
+      "Read(./SAOMMOnew/*.sln)",
+      "Edit(./SAOMMOnew/Binaries/**)",
+      "Edit(./SAOMMOnew/Intermediate/**)",
+      "Edit(./SAOMMOnew/DerivedDataCache/**)",
+      "Edit(./SAOMMOnew/Saved/**)",
+      "Edit(./SAOMMOnew/.vs/**)",
+      "Edit(./SAOMMOnew/Content/**/*.uasset)",
+      "Edit(./SAOMMOnew/Content/**/*.umap)"
+    ]
+  }
+}
