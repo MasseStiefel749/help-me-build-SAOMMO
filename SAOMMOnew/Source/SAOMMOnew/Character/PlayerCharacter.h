@@ -162,6 +162,15 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Combat")
 	ASword* GetEquippedSword() const { return EquippedSword; }
 
+	/**
+	 *  Re-derives the live sword damage from ProgressionComponent::
+	 *  SwordUpgradeLevel (ADR-015 #1 / ADR-018). Safe to call any time: with
+	 *  no sword spawned yet (bare test world) it is a no-op, and the level is
+	 *  applied on the next sword spawn.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Combat")
+	void ApplySwordUpgrade();
+
 	/** Returns current health. */
 	UFUNCTION(BlueprintCallable, Category = "Combat")
 	float GetHealth() const { return CurrentHealth; }

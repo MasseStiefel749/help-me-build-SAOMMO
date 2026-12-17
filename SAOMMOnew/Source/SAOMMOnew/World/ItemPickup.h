@@ -38,9 +38,16 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Pickup")
 	bool TryPickup(AActor* Caller);
 
-	/** Sets the granted item id/count (script and Editor friendly). */
+	/**
+	 *  Sets the granted item id/count (script and Editor friendly).
+	 *
+	 *  Type/DisplayName were added for the anvil ingredients (ADR-015 #1) and
+	 *  default to the constructor behaviour, so every existing 2-argument
+	 *  caller keeps producing a Consumable named "Health Herb".
+	 */
 	UFUNCTION(BlueprintCallable, Category = "Pickup")
-	void Configure(FName ItemId, int32 Count);
+	void Configure(FName ItemId, int32 Count, EItemType Type = EItemType::Consumable,
+		const FString& DisplayName = TEXT(""));
 
 	/** S09-P08: same-tick double pickup (overlap + interact trace) grants only once. */
 	bool bPickedUp = false;

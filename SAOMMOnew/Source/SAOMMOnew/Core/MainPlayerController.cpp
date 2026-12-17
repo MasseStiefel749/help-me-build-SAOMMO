@@ -399,6 +399,7 @@ bool AMainPlayerController::SaveProgress()
 	{
 		Save->Level = Prog->Level;
 		Save->Experience = Prog->Experience;
+		Save->SwordUpgradeLevel = Prog->SwordUpgradeLevel;
 	}
 
 	return UGameplayStatics::SaveGameToSlot(Save, SaveSlotName, 0);
@@ -430,6 +431,10 @@ bool AMainPlayerController::LoadProgress()
 	if (UProgressionComponent* Prog = TargetCharacter->GetProgression())
 	{
 		Prog->SetProgress(Save->Level, Save->Experience);
+		// Gear upgrades are part of progression (ADR-018); the sword re-derives
+		// its damage from the level right after the load.
+		Prog->SwordUpgradeLevel = Save->SwordUpgradeLevel;
+		TargetCharacter->ApplySwordUpgrade();
 	}
 	// Loading doubles as a checkpoint: dying after a load returns here.
 	RespawnTransform = SavedTransform;

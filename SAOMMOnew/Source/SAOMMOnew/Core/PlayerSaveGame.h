@@ -51,4 +51,12 @@ public:
 
 	UPROPERTY(EditAnywhere, Category = "Save")
 	float Experience = 0.0f;
+
+	/**
+	 *  Anvil gear upgrades bought so far (ADR-015 #1, ADR-018). 0 = base
+	 *  damage. Saves written before this field existed deserialize to the C++
+	 *  default (0), i.e. old saves keep working with no migration branch.
+	 */
+	UPROPERTY(EditAnywhere, Category = "Save")
+	int32 SwordUpgradeLevel = 0;
 };

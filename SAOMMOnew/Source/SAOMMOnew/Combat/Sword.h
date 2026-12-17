@@ -61,6 +61,23 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat", meta = (ClampMin = 0, ClampMax = 1000))
 	float Damage = 1.0f;
 
+	/**
+	 *  Base damage before gear upgrades (ADR-018). Captured from Damage on the
+	 *  first ApplyUpgrade call, so a designer-tuned value stays the base and
+	 *  repeated applies re-derive the same result instead of stacking twice.
+	 *  -1 = not captured yet.
+	 */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Combat")
+	float BaseDamage = -1.0f;
+
+	/**
+	 *  Re-derives Damage as BaseDamage + UpgradeLevels (ADR-015 gear upgrade).
+	 *  Idempotent: calling it with the same level twice changes nothing, and a
+	 *  level of 0 restores the base value. Clamped to the Damage range above.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Combat")
+	void ApplyUpgrade(int32 UpgradeLevels);
+
 	/** When false, overlaps do not deal damage. The combat component arms this only during a real swing (Band 3 §7). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat")
 	bool bHitEnabled = true;

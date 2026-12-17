@@ -152,6 +152,9 @@ void APlayerCharacter::BeginPlay()
 			{
 				CombatComponent->SetSword(EquippedSword);
 			}
+			// Gear-upgrade levels live on the progression component; a freshly
+			// spawned sword starts at base damage, so re-apply here (ADR-018).
+			ApplySwordUpgrade();
 		}
 	}
 	// SAOMMO starter armor (V5 Priority A, stage 1): socket-attached plates that
@@ -193,6 +196,19 @@ void APlayerCharacter::BeginPlay()
 				*ArmorMesh->GetName(), *Piece.Key.ToString());
 		}
 	}
+}
+
+void APlayerCharacter::ApplySwordUpgrade()
+{
+	if (!EquippedSword)
+	{
+		// Bare test world / not spawned yet: nothing to derive from. The level
+		// stays on the progression component and is applied on the next spawn.
+		return;
+	}
+	EquippedSword->ApplyUpgrade(ProgressionComponent
+		? ProgressionComponent->SwordUpgradeLevel
+		: 0);
 }
 
 void APlayerCharacter::SetCameraMode(ECameraMode NewMode)

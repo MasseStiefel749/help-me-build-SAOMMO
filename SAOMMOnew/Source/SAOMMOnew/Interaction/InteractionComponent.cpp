@@ -1,6 +1,7 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "InteractionComponent.h"
+#include "Anvil.h"
 #include "Engine/World.h"
 #include "Engine/Engine.h"
 #include "GameFramework/Actor.h"
@@ -91,6 +92,12 @@ void UInteractionComponent::Interact()
 		if (AItemPickup* Pickup = Cast<AItemPickup>(Hit.GetActor()))
 		{
 			Pickup->TryPickup(Owner);
+		}
+		// Anvil uses the same direct-resolve pattern (ADR-015 #1 gear upgrade):
+		// one E press at the anvil = one upgrade attempt, no Blueprint glue.
+		else if (AAnvil* Anvil = Cast<AAnvil>(Hit.GetActor()))
+		{
+			Anvil->TryUpgrade(Owner);
 		}
 		OnInteraction.Broadcast(Hit.GetActor(), Hit.ImpactPoint);
 		// Playtest feedback: E otherwise feels dead when aiming at scenery.

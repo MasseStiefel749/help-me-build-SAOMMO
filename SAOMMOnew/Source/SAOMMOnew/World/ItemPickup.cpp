@@ -59,12 +59,17 @@ void AItemPickup::Tick(float DeltaTime)
 	}
 }
 
-void AItemPickup::Configure(FName ItemId, int32 Count)
+void AItemPickup::Configure(FName ItemId, int32 Count, EItemType Type, const FString& DisplayName)
 {
 	if (!ItemId.IsNone() && Count > 0)
 	{
 		Item.ItemId = ItemId;
 		Item.Count = Count;
+		Item.Type = Type;
+		if (!DisplayName.IsEmpty())
+		{
+			Item.DisplayName = FText::FromString(DisplayName);
+		}
 	}
 }
 

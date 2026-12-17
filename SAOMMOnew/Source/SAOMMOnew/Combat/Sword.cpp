@@ -111,6 +111,17 @@ ASword::ASword()
 	}
 }
 
+void ASword::ApplyUpgrade(int32 UpgradeLevels)
+{
+	if (BaseDamage < 0.0f)
+	{
+		// First apply captures whatever the CDO/designer set as the base.
+		BaseDamage = Damage;
+	}
+	const int32 Levels = FMath::Max(0, UpgradeLevels);
+	Damage = FMath::Clamp(BaseDamage + static_cast<float>(Levels), 0.0f, 1000.0f);
+}
+
 void ASword::BeginPlay()
 {
 	Super::BeginPlay();

@@ -33,6 +33,17 @@ public:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Progression")
 	float Experience = 0.0f;
 
+	/**
+	 *  Gear upgrades bought at the anvil (ADR-015 ADOPT #1, ADR-018).
+	 *
+	 *  Each level adds +1 to sword damage; the sword re-derives its live
+	 *  Damage from this value (ASword::ApplyUpgrade), so a respawn or a
+	 *  reload cannot lose or double-count an upgrade. Saved with the rest of
+	 *  the progression (UPlayerSaveGame::SwordUpgradeLevel).
+	 */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Progression")
+	int32 SwordUpgradeLevel = 0;
+
 	/** Experience required to advance one level. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Progression", meta = (ClampMin = 1))
 	float ExperiencePerLevel = 100.0f;
