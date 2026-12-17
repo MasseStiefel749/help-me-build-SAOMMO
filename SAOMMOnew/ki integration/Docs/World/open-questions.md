@@ -42,6 +42,16 @@ The first test region uses **working names** (marked *provisional* in `regions/0
 
 ---
 
+## Provisional Item Names
+
+Item ids are code identifiers, display names are player-visible — both must be approved before they become canon (same rule as the working place names above).
+
+| Working name | Role | Status |
+| ------------ | ---- | ------ |
+| `IronScrap` / "Iron Scrap" / "Eisenschrott" | The `Material` ingredient bought at the Klingenhof anvil (ADR-015 #1, price 3 per upgrade) | Provisional — placeholder chosen because no material item existed anywhere; id + display name set in `Content/Python/upgrade_station_pass.py` and the `AAnvil` CDO. Rename = update both, no C++ change |
+
+---
+
 ## How to Resolve an Open Question
 
 1. Propose answer in a PR or design note.

@@ -72,12 +72,15 @@ Count: **33 table rows — 26 EN-only translatable strings, 7 language-neutral o
 | `msg.interact_none` | `Interaction/InteractionComponent.cpp:105` | `Interact: nothing in reach` | `Nichts in Reichweite` | code-EN only |
 | `msg.picked_up` | `World/ItemPickup.cpp:97` (format) | `Picked up: %s x%d` | `Aufgesammelt: %s x%d` | code-EN only |
 | `msg.checkpoint` | `World/Checkpoint.cpp:68` | `Checkpoint reached` | `Checkpunkt erreicht` | code-EN only; **glossary gap**: `terminology.md` has no entry for checkpoint — add after approval |
+| `msg.anvil_refused` | `Interaction/Anvil.cpp:62` (format) | `Anvil: need %d x %s (have %d) and %d x %s (have %d)` | `Amboss: brauche %d x %s (habe %d) und %d x %s (habe %d)` | code-EN only; also carries `Anvil: no caller` (`:42`), `Anvil: caller has no inventory/progression` (`:50`), `Anvil: could not spend ingredients - no upgrade` (`:97`) |
+| `msg.anvil_upgrade` | `Interaction/Anvil.cpp:126` (format) | `Anvil: upgrade %d bought (-%d x %s, -%d x %s)  DMG %.0f -> %.0f` | `Amboss: Upgrade %d gekauft (-%d x %s, -%d x %s)  SCHADEN %.0f -> %.0f` | code-EN only; the no-sword variant (`:133`) drops the DMG tail |
 
 ### E. Item names
 
 | Key | Location | EN (code) | DE (proposal) | Status |
 | --- | --- | --- | --- | --- |
 | `item.health_herb` | `World/ItemPickup.cpp:29` | `Health Herb` | `Heilkraut` | already `FText`, but set via `FText::FromString` (no localization namespace) → switch to `NSLOCTEXT` at migration |
+| `item.iron_scrap` | `Content/Python/upgrade_station_pass.py` (`Configure`, anvil price) | `Iron Scrap` | `Eisenschrott` | **provisional name** — logged in `../World/open-questions.md`; same `FText::FromString` migration as the herb |
 
 ### F. Language-neutral (documented, no key)
 
