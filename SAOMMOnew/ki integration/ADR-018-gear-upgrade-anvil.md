@@ -49,8 +49,18 @@ The new field defaults to 0, and UE's SaveGame serialization leaves absent prope
 ### G — What is NOT claimed
 
 * **Desktop E only.** `AVRCharacter` has no `UInteractionComponent`, no interact action and no HUD focus prompt — that gap predates this work and applies to pickups as well. VR support for the anvil is blocked on the VR interaction path, not on this feature.
+* **Singleplayer, no replication.** Like every other component in the project (PROJECT-STATE: all live components `SetIsReplicatedByDefault(false)`, no server RPCs), the anvil and the upgrade run on the local game thread. When multiplayer becomes a real target, `TryUpgrade` must move behind an authority check — noted here so nobody mistakes the current code for a network-ready transaction.
 * The **E-press itself** is not covered by an automation test: the eye trace has no line-trace query in the bare test world (documented in `SAOMMOInteractTests`). The four new tests cover the price, the derivation and the save roundtrip.
 * The anvil is an engine cube dressed with `MI_PracticeBlade` — a blockout proxy, same treatment the rack/barrel/bench got before #24.
+* **BaseDamage is captured lazily on the first `ApplyUpgrade`.** A future system that writes `Damage` directly at runtime (temporary buff, enchantment) would have that write overwritten by the next upgrade apply. No such writer exists today (verified: only the CDO/tests set `Damage`), and the right fix when one arrives is an explicit buff pipeline, not a second capture.
+
+### H — External review (ChatGPT, 2026-12-17) — checked, not copied
+
+An outside review flagged three risks. All three were checked against the code instead of being taken at face value:
+
+1. *"Material spend is not transactional (check-then-remove + rollback can fail)."* — **Rejected for this codebase.** There are no capacity or stack limits to fail a rollback against (S10 audit: capacity FEHLT, stacking unbounded), `OnInventoryChanged` has no C++ listener that could re-enter and mutate the inventory, and the game is single-threaded: the pre-check, both removals, the post-check and the level grant run in one uninterrupted call. The rollback branch is defensive code for an unreachable path, kept because it is cheap.
+2. *"No multiplayer/authority protection."* — **Accepted as documentation, not code** (see §G). Implementing authority now would be premature; the project is an explicitly singleplayer vertical slice.
+3. *"BaseDamage capture is sensitive to runtime changes."* — **Accepted as a documented limitation** (see §G). No action until a system actually mutates `Damage` after spawn.
 
 ## Verification
 
