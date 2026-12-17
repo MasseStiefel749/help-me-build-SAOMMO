@@ -44,6 +44,12 @@ SHOTS = [
      (11600.0, -1600.0, 850.0), (-9.8, 32.3, 0.0)),
     ("zone3_ruine.png",
      (17600.0, -2000.0, 850.0), (-7.1, 38.7, 0.0)),
+    # Klingenhof anvil (ADR-015 #1) - added with the gear-upgrade pass so the
+    # new interactable and the scrap pickups get the same visual review as the
+    # three atmosphere zones. Camera looks from the platform edge at
+    # Anvil_Klingenhof (6400, -250, 60).
+    ("zone4_klingenhof_anvil.png",
+     (5900.0, -700.0, 200.0), (-11.8, 42.0, 0.0)),
 ]
 START_FRAME = 90    # let the editor finish loading/viewport warm-up
 FRAME_GAP = 150     # ~2.5 s at 60 fps between captures
