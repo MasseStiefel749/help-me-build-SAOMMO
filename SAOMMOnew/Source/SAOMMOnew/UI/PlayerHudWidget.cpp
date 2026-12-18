@@ -16,11 +16,43 @@
 #include "InventoryComponent.h"
 #include "Sword.h"
 
+TSharedRef<SWidget> UPlayerHudWidget::RebuildWidget()
+{
+	// The tree must exist before the first TakeWidget: UUserWidget::RebuildWidget
+	// reads WidgetTree->RootWidget here and only afterwards fires OnWidgetRebuilt
+	// (NativePreConstruct/NativeConstruct). A tree built in NativeConstruct would
+	// arrive too late - the viewport would show the empty fallback and the HUD
+	// would never render (same defect as the menu, found during ADR-019).
+	// Initialize() is idempotent, and BuildHudLayout() guards against a second run.
+	if (!WidgetTree)
+	{
+		Initialize();
+	}
+	if (WidgetTree && !WidgetTree->RootWidget)
+	{
+		BuildHudLayout();
+	}
+	return Super::RebuildWidget();
+}
+
 void UPlayerHudWidget::NativeConstruct()
 {
 	Super::NativeConstruct();
 
-	if (!HealthBar)
+	BuildHudLayout();
+
+	SetStats(1.0f, 1.0f, 1, 0.0f, FString());
+	UE_LOG(LogGame, Display, TEXT("HUD: constructed (bar=%d cross=%d inv=%d)"),
+		HealthBar ? 1 : 0, Crosshair ? 1 : 0, InvBorder ? 1 : 0);
+}
+
+void UPlayerHudWidget::BuildHudLayout()
+{
+	if (!WidgetTree || WidgetTree->RootWidget)
+	{
+		return;
+	}
+
 	{
 		UCanvasPanel* Canvas = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("HudCanvas"));
 		WidgetTree->RootWidget = Canvas;
@@ -41,6 +73,9 @@ void UPlayerHudWidget::NativeConstruct()
 		Crosshair->SetText(FText::FromString(TEXT("+")));
 		Crosshair->SetColorAndOpacity(FLinearColor(1.0f, 1.0f, 1.0f, 0.9f));
 		Crosshair->SetJustification(ETextJustify::Center);
+		// Scale around the widget centre: the default pivot (0, 0) would push
+		// the 2x-scaled glyph down-right out of the screen centre.
+		Crosshair->SetRenderTransformPivot(FVector2D(0.5f, 0.5f));
 		Crosshair->SetRenderScale(FVector2D(2.0f, 2.0f));
 
 		if (Canvas)
@@ -53,7 +88,10 @@ void UPlayerHudWidget::NativeConstruct()
 			if (UCanvasPanelSlot* CrossSlot = Canvas->AddChildToCanvas(Crosshair))
 			{
 				CrossSlot->SetAnchors(FAnchors(0.5f, 0.5f, 0.5f, 0.5f));
-				CrossSlot->SetOffsets(FMargin(-12.0f, -16.0f, 24.0f, 32.0f));
+				// SConstraintCanvas: position = anchor + offset - size*alignment,
+				// so the size alone goes in the offset (a half-size offset would
+				// shift the crosshair up-left by half its size - ADR-019 menu fix).
+				CrossSlot->SetOffsets(FMargin(0.0f, 0.0f, 24.0f, 32.0f));
 				CrossSlot->SetAlignment(FVector2D(0.5f, 0.5f));
 			}
 		}
@@ -68,6 +106,10 @@ void UPlayerHudWidget::NativeConstruct()
 		InvTitle->SetColorAndOpacity(FLinearColor(0.4f, 0.9f, 1.0f));
 		InvBody = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("InvBody"));
 		InvBody->SetColorAndOpacity(FLinearColor(0.92f, 0.92f, 0.92f));
+		// The control-hint line is much wider than the panel: without wrapping
+		// it ran past the border and off the right screen edge (ADR-019 visual
+		// check, 1920x1080 viewport).
+		InvBody->SetAutoWrapText(true);
 		InventoryPanel->AddChildToVerticalBox(InvTitle);
 		InventoryPanel->AddChildToVerticalBox(InvBody);
 		InvBorder->SetContent(InventoryPanel);
@@ -78,15 +120,14 @@ void UPlayerHudWidget::NativeConstruct()
 			if (UCanvasPanelSlot* InvSlot = Canvas->AddChildToCanvas(InvBorder))
 			{
 				InvSlot->SetAnchors(FAnchors(0.5f, 0.5f, 0.5f, 0.5f));
-				InvSlot->SetOffsets(FMargin(-260.0f, -210.0f, 520.0f, 420.0f));
+				// Same centering rule as the crosshair: size only, alignment centers.
+				// Height 640 (not 420) so the wrapped control-hint line and a longer
+				// item list stay inside the panel instead of running past its edge.
+				InvSlot->SetOffsets(FMargin(0.0f, 0.0f, 520.0f, 640.0f));
 				InvSlot->SetAlignment(FVector2D(0.5f, 0.5f));
 			}
 		}
 	}
-
-	SetStats(1.0f, 1.0f, 1, 0.0f, FString());
-	UE_LOG(LogGame, Display, TEXT("HUD: constructed (bar=%d cross=%d inv=%d)"),
-		HealthBar ? 1 : 0, Crosshair ? 1 : 0, InvBorder ? 1 : 0);
 }
 
 void UPlayerHudWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)

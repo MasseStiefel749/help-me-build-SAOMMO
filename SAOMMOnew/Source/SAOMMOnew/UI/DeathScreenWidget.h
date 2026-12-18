@@ -32,6 +32,12 @@ protected:
 
 	virtual void NativeConstruct() override;
 
+	/** Builds the tree before the first TakeWidget (see the .cpp). */
+	virtual TSharedRef<SWidget> RebuildWidget() override;
+
+	/** Creates the death tree once; guarded, safe to call twice. */
+	void BuildDeathLayout();
+
 	/** Full-screen dark red dimmer. */
 	UPROPERTY()
 	TObjectPtr<UBorder> Dimmer = nullptr;

@@ -21,6 +21,12 @@ class UMainMenuWidget : public UUserWidget
 protected:
 	virtual void NativeConstruct() override;
 	virtual void NativeDestruct() override;
+	virtual void NativeTick(const FGeometry& AllGeometry, float DeltaTime) override;
+
+	/** The menu tree is built dynamically, so it must exist before the first
+	 *  TakeWidget - see the .cpp for why this cannot happen in NativeConstruct. */
+	virtual TSharedRef<SWidget> RebuildWidget() override;
+
 	virtual void NativeOnFocusLost(const FFocusEvent& InFocusEvent) override;
 
 	/** Key capture for the STEUERUNG rows (ADR-019): while a row is armed
@@ -105,8 +111,18 @@ private:
 	UPROPERTY()
 	TMap<FName, TObjectPtr<UButton>> KeyButtons;
 
+	/** Vertical content stack inside the card (measured once in NativeTick). */
+	UPROPERTY()
+	TObjectPtr<UVerticalBox> LayoutBox = nullptr;
+
 	/** Binding id waiting for the next key press (NAME_None = idle). */
 	FName CaptureBinding = NAME_None;
 
 	bool bIsStartingGame = false;
+
+	/** One-shot size report: proves the card still fits a 1280x720 window. */
+	bool bLoggedLayoutSize = false;
+
+	/** Ticks waited for the first real layout size (diagnostic). */
+	int32 LayoutTickCounter = 0;
 };

@@ -24,6 +24,21 @@
 #include "Engine/SkeletalMesh.h"
 #include "Kismet/GameplayStatics.h"
 
+TSharedRef<SWidget> USAOCharacterCreatorWidget::RebuildWidget()
+{
+	// The tree must exist before the first TakeWidget: UUserWidget::RebuildWidget
+	// reads WidgetTree->RootWidget here (falling back to an empty SSpacer) and only
+	// afterwards fires OnWidgetRebuilt -> NativeConstruct. A layout built in
+	// NativeConstruct would arrive too late and the creator would never render -
+	// same defect as the main menu, found during the ADR-019 layout verification.
+	if (!WidgetTree)
+	{
+		Initialize();
+	}
+	BuildLayoutIfNeeded();
+	return Super::RebuildWidget();
+}
+
 void USAOCharacterCreatorWidget::NativeConstruct()
 {
 	Super::NativeConstruct();

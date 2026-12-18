@@ -26,14 +26,14 @@ namespace
 
 	/** Current bindings, loaded lazily from config on first use. */
 	TMap<FName, FKey> GCurrent;
-	bool bLoaded = false;
+	bool bRegistryLoaded = false;
 
 	/** Capture flag shared with the settings menu and the player controller. */
 	bool bCapturing = false;
 
 	void EnsureLoaded()
 	{
-		if (!bLoaded)
+		if (!bRegistryLoaded)
 		{
 			SAOMMOKeybinds::LoadFromConfig();
 		}
@@ -99,7 +99,7 @@ namespace SAOMMOKeybinds
 			}
 			GCurrent.Add(Binding.Id, Key);
 		}
-		bLoaded = true;
+		bRegistryLoaded = true;
 	}
 
 	void SaveToConfig()
@@ -160,7 +160,7 @@ namespace SAOMMOKeybinds
 		{
 			GCurrent.Add(Binding.Id, Binding.Default);
 		}
-		bLoaded = true;
+		bRegistryLoaded = true;
 		SaveToConfig();
 	}
 

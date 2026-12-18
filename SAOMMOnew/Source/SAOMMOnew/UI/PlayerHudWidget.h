@@ -42,6 +42,12 @@ protected:
 	virtual void NativeConstruct() override;
 	virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
 
+	/** Builds the tree before the first TakeWidget (see the .cpp). */
+	virtual TSharedRef<SWidget> RebuildWidget() override;
+
+	/** Creates canvas + widgets once; guarded, safe to call twice. */
+	void BuildHudLayout();
+
 	UPROPERTY()
 	TObjectPtr<UProgressBar> HealthBar = nullptr;
 

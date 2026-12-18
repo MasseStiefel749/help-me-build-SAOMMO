@@ -21,6 +21,7 @@
 #include "KeybindSettings.h"
 #include "MainPlayerController.h"
 #include "Styling/CoreStyle.h"
+#include "Widgets/SWidget.h"
 
 namespace
 {
@@ -37,6 +38,25 @@ namespace
 	{
 		return FString::Printf(TEXT("%d x %d"), Resolution.X, Resolution.Y);
 	}
+}
+
+TSharedRef<SWidget> UMainMenuWidget::RebuildWidget()
+{
+	// The tree must exist before the first TakeWidget: UUserWidget::RebuildWidget
+	// reads WidgetTree->RootWidget here and only afterwards fires OnWidgetRebuilt
+	// (NativePreConstruct/NativeConstruct). A layout built in NativeConstruct
+	// would arrive too late - the viewport would show the empty SSpacer fallback
+	// and the menu would never render (found during ADR-019 layout verification).
+	// Initialize() is idempotent, and BuildLayout() guards against a second run.
+	if (!WidgetTree)
+	{
+		Initialize();
+	}
+	if (WidgetTree && !WidgetTree->RootWidget)
+	{
+		BuildLayout();
+	}
+	return Super::RebuildWidget();
 }
 
 void UMainMenuWidget::NativeConstruct()
@@ -59,6 +79,44 @@ void UMainMenuWidget::NativeDestruct()
 	SAOMMOKeybinds::SetCapturing(false);
 	CaptureBinding = NAME_None;
 	Super::NativeDestruct();
+}
+
+void UMainMenuWidget::NativeTick(const FGeometry& AllGeometry, float DeltaTime)
+{
+	Super::NativeTick(AllGeometry, DeltaTime);
+
+	// One-shot report of the content size (ADR-019 verification): the card is a
+	// fixed 860x780 with 48/36 padding, so the stack has 764x708 available.
+	// Headless runs may not have painted yet, so force one pre-pass with the
+	// live scale before reading; warn loudly if a future row overflows again.
+	if (bLoggedLayoutSize || !LayoutBox)
+	{
+		return;
+	}
+	++LayoutTickCounter;
+	FVector2D Desired = LayoutBox->GetDesiredSize();
+	if (Desired.Y <= 0.0f)
+	{
+		if (const TSharedPtr<SWidget> SlateBox = LayoutBox->GetCachedWidget())
+		{
+			SlateBox->MarkPrepassAsDirty();
+			SlateBox->SlatePrepass(AllGeometry.Scale);
+			Desired = LayoutBox->GetDesiredSize();
+		}
+	}
+	if (Desired.Y <= 0.0f && LayoutTickCounter < 120)
+	{
+		return;
+	}
+	bLoggedLayoutSize = true;
+	const FVector2D Viewport = AllGeometry.GetLocalSize();
+	UE_LOG(LogTemp, Display, TEXT("SAOMMO menu: content=%.0fx%.0f, card content area=764x708, viewport=%.0fx%.0f"),
+		Desired.X, Desired.Y, Viewport.X, Viewport.Y);
+	if (Desired.Y > 708.0f || Desired.X > 764.0f)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("SAOMMO menu: content overflows the card by %.0fx%.0f px - resize the card or trim the rows"),
+			FMath::Max(0.0f, Desired.X - 764.0f), FMath::Max(0.0f, Desired.Y - 708.0f));
+	}
 }
 
 void UMainMenuWidget::NativeOnFocusLost(const FFocusEvent& InFocusEvent)
@@ -113,17 +171,21 @@ void UMainMenuWidget::BuildLayout()
 	}
 
 	UBorder* Card = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("MainMenuCard"));
+	// SConstraintCanvas places a point-anchored slot at
+	// anchor + offset - size*alignment, so the size alone goes into the offset
+	// and the alignment (0.5, 0.5) centers the card on the anchor point.
 	Card->SetBrushColor(PanelBackground);
 	Card->SetPadding(FMargin(48.0f, 36.0f));
 	if (UCanvasPanelSlot* CardSlot = Canvas->AddChildToCanvas(Card))
 	{
 		CardSlot->SetAnchors(FAnchors(0.5f, 0.5f));
 		CardSlot->SetAlignment(FVector2D(0.5f, 0.5f));
-		CardSlot->SetOffsets(FMargin(-430.0f, -350.0f, 860.0f, 700.0f));
+		CardSlot->SetOffsets(FMargin(0.0f, 0.0f, 860.0f, 780.0f));
 	}
 
 	UVerticalBox* Layout = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("MainMenuLayout"));
 	Card->SetContent(Layout);
+	LayoutBox = Layout;
 
 	auto AddContent = [Layout](UWidget* Child, const FMargin& ContentPadding = FMargin(0.0f))
 	{

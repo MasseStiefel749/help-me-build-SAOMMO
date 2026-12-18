@@ -27,6 +27,9 @@ class USAOCharacterCreatorWidget : public UUserWidget
 public:
 	virtual void NativeConstruct() override;
 
+	/** Builds the tree before the first TakeWidget (see the .cpp). */
+	virtual TSharedRef<SWidget> RebuildWidget() override;
+
 	UFUNCTION(BlueprintCallable, Category = "Character Creator")
 	void InitializeCreator(USAOCharacterData* InCharacterData);
 

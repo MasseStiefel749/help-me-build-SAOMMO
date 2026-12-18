@@ -26,6 +26,12 @@ protected:
 
 	virtual void NativeConstruct() override;
 
+	/** Builds the tree before the first TakeWidget (see the .cpp). */
+	virtual TSharedRef<SWidget> RebuildWidget() override;
+
+	/** Creates the bar once; guarded, safe to call twice. */
+	void BuildLayout();
+
 	UPROPERTY()
 	TObjectPtr<UProgressBar> Bar = nullptr;
 
