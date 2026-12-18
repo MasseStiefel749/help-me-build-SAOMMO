@@ -22,6 +22,7 @@
 #include "InventoryComponent.h"
 #include "ProgressionComponent.h"
 #include "InteractionComponent.h"
+#include "KeybindSettings.h"
 #include "Engine/World.h"
 #include "Components/CapsuleComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -343,15 +344,16 @@ void APlayerCharacter::OnInteract(const FInputActionValue& Value)
 		return;
 	}
 
-	// Standard split (S04-P06 follow-up): I always toggles the inventory
-	// screen, E only interacts with the focused world target (no-op when
-	// nothing is in reach). Both keys share IA_Interact, so the I press is
-	// detected via key state instead of a second action asset.
+	// Standard split (S04-P06 follow-up): the inventory key always toggles the
+	// inventory screen, the interact key only touches the focused world target
+	// (no-op when nothing is in reach). Both keys share IA_Interact, so the
+	// inventory press is detected via key state - the key itself comes from
+	// KeybindSettings (ADR-019), so the row is rebindable in the settings menu.
 	bool bInventoryKey = false;
 	if (APlayerController* PC = Cast<APlayerController>(GetController()))
 	{
-		bInventoryKey = PC->WasInputKeyJustPressed(EKeys::I);
-		UE_LOG(LogGame, Display, TEXT("SAOMMO input: OnInteract fired, I-just-pressed=%d"), bInventoryKey ? 1 : 0);
+		bInventoryKey = PC->WasInputKeyJustPressed(SAOMMOKeybinds::GetKey(TEXT("Inventory")));
+		UE_LOG(LogGame, Display, TEXT("SAOMMO input: OnInteract fired, inventory-just-pressed=%d"), bInventoryKey ? 1 : 0);
 	}
 	HandleInteractKey(bInventoryKey);
 }
@@ -480,7 +482,8 @@ void APlayerCharacter::EnsureSprintMapping()
 		if (SprintAction && SprintMapping)
 		{
 			SprintAction->ValueType = EInputActionValueType::Boolean;
-			SprintMapping->MapKey(SprintAction, EKeys::LeftShift);
+			// Persisted override first (ADR-019); LeftShift is the default.
+			SprintMapping->MapKey(SprintAction, SAOMMOKeybinds::GetKey(TEXT("Sprint")));
 		}
 		else
 		{
@@ -503,6 +506,11 @@ void APlayerCharacter::EnsureSprintMapping()
 			}
 		}
 	}
+}
+
+void APlayerCharacter::RefreshSprintKeybind()
+{
+	SAOMMOKeybinds::ApplyKeyToAction(SprintMapping, SprintAction, TEXT("Sprint"));
 }
 
 void APlayerCharacter::OnSprintStarted(const FInputActionValue& Value)

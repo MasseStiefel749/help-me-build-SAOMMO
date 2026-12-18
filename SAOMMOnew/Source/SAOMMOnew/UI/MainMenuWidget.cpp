@@ -18,6 +18,8 @@
 #include "GameFramework/GameUserSettings.h"
 #include "Kismet/GameplayStatics.h"
 #include "Kismet/KismetSystemLibrary.h"
+#include "KeybindSettings.h"
+#include "MainPlayerController.h"
 #include "Styling/CoreStyle.h"
 
 namespace
@@ -42,9 +44,36 @@ void UMainMenuWidget::NativeConstruct()
 	Super::NativeConstruct();
 	UE_LOG(LogTemp, Display, TEXT("SAOMMO menu: NativeConstruct started; WidgetTree=%s"), WidgetTree ? TEXT("valid") : TEXT("null"));
 	SetIsFocusable(true);
+	// A stale flag (torn-down menu, aborted session) would swallow the
+	// controller's shortcuts in game - never start armed (ADR-019).
+	SAOMMOKeybinds::SetCapturing(false);
+	CaptureBinding = NAME_None;
 	BuildLayout();
 	PopulateVideoOptions();
 	UE_LOG(LogTemp, Display, TEXT("SAOMMO menu: layout built; root=%s"), WidgetTree && WidgetTree->RootWidget ? *WidgetTree->RootWidget->GetName() : TEXT("none"));
+}
+
+void UMainMenuWidget::NativeDestruct()
+{
+	// Release the global capture flag even when the menu goes away mid-capture.
+	SAOMMOKeybinds::SetCapturing(false);
+	CaptureBinding = NAME_None;
+	Super::NativeDestruct();
+}
+
+void UMainMenuWidget::NativeOnFocusLost(const FFocusEvent& InFocusEvent)
+{
+	Super::NativeOnFocusLost(InFocusEvent);
+	// Focus moved elsewhere (e.g. another overlay): stop capturing so no key
+	// is silently swallowed by a menu the player is no longer looking at.
+	if (!CaptureBinding.IsNone())
+	{
+		EndCapture();
+		if (StatusText)
+		{
+			StatusText->SetText(FText::FromString(TEXT("Aufnahme abgebrochen.")));
+		}
+	}
 }
 
 void UMainMenuWidget::BuildLayout()
@@ -90,7 +119,7 @@ void UMainMenuWidget::BuildLayout()
 	{
 		CardSlot->SetAnchors(FAnchors(0.5f, 0.5f));
 		CardSlot->SetAlignment(FVector2D(0.5f, 0.5f));
-		CardSlot->SetOffsets(FMargin(-430.0f, -330.0f, 860.0f, 660.0f));
+		CardSlot->SetOffsets(FMargin(-430.0f, -350.0f, 860.0f, 700.0f));
 	}
 
 	UVerticalBox* Layout = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("MainMenuLayout"));
@@ -147,6 +176,101 @@ void UMainMenuWidget::BuildLayout()
 	AddSettingRow(TEXT("Anzeigemodus"), TEXT("WindowModeCombo"), WindowModeCombo);
 	AddSettingRow(TEXT("Grafikqualität"), TEXT("QualityCombo"), QualityCombo);
 	AddSettingRow(TEXT("Render-Skalierung"), TEXT("RenderScaleCombo"), RenderScaleCombo);
+
+	// --- STEUERUNG (ADR-019) -------------------------------------------------
+	// Two columns keep the card inside a 720p window; six single-column rows
+	// would push the SPIELEN button off screen.
+	AddContent(MakeText(TEXT("STEUERUNG"), 15, AccentColor, true), FMargin(0.0f, 8.0f, 0.0f, 4.0f));
+
+	UHorizontalBox* KeybindGrid = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("KeybindGrid"));
+	UVerticalBox* KeybindLeft = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("KeybindLeft"));
+	UVerticalBox* KeybindRight = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("KeybindRight"));
+	if (UHorizontalBoxSlot* LeftSlot = KeybindGrid->AddChildToHorizontalBox(KeybindLeft))
+	{
+		LeftSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+	}
+	if (UHorizontalBoxSlot* RightSlot = KeybindGrid->AddChildToHorizontalBox(KeybindRight))
+	{
+		RightSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+		RightSlot->SetPadding(FMargin(16.0f, 0.0f, 0.0f, 0.0f));
+	}
+	AddContent(KeybindGrid, FMargin(0.0f, 0.0f, 0.0f, 2.0f));
+
+	// One "action - key" row; the click arms the row for the next key press.
+	auto AddKeybindRow = [this, &MakeText, &MakeButton](UVerticalBox* Column, const TCHAR* Id) -> UButton*
+	{
+		const FName BindingId(Id);
+		const SAOMMOKeybinds::FBinding* Binding = nullptr;
+		for (const SAOMMOKeybinds::FBinding& Candidate : SAOMMOKeybinds::GetRegistry())
+		{
+			if (Candidate.Id == BindingId)
+			{
+				Binding = &Candidate;
+				break;
+			}
+		}
+		if (!Binding || !Column)
+		{
+			return nullptr;
+		}
+
+		UHorizontalBox* Row = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
+		UTextBlock* LabelText = MakeText(Binding->Label.ToString(), 15, PrimaryTextColor);
+		if (UHorizontalBoxSlot* LabelSlot = Row->AddChildToHorizontalBox(LabelText))
+		{
+			LabelSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+			LabelSlot->SetPadding(FMargin(0.0f, 0.0f, 8.0f, 0.0f));
+		}
+
+		UButton* KeyButton = MakeButton(KeyButtonText(Binding->Id), PrimaryButtonColor, 14);
+		if (UHorizontalBoxSlot* KeySlot = Row->AddChildToHorizontalBox(KeyButton))
+		{
+			KeySlot->SetSize(FSlateChildSize(ESlateSizeRule::Automatic));
+		}
+		if (UVerticalBoxSlot* RowSlot = Column->AddChildToVerticalBox(Row))
+		{
+			RowSlot->SetPadding(FMargin(0.0f, 3.0f));
+		}
+		KeyButtons.Add(Binding->Id, KeyButton);
+		return KeyButton;
+	};
+
+	if (UButton* Button = AddKeybindRow(KeybindLeft, TEXT("Sprint")))
+	{
+		Button->OnClicked.AddDynamic(this, &UMainMenuWidget::OnKeySprintClicked);
+	}
+	if (UButton* Button = AddKeybindRow(KeybindLeft, TEXT("Jump")))
+	{
+		Button->OnClicked.AddDynamic(this, &UMainMenuWidget::OnKeyJumpClicked);
+	}
+	if (UButton* Button = AddKeybindRow(KeybindLeft, TEXT("Attack")))
+	{
+		Button->OnClicked.AddDynamic(this, &UMainMenuWidget::OnKeyAttackClicked);
+	}
+	if (UButton* Button = AddKeybindRow(KeybindRight, TEXT("Interact")))
+	{
+		Button->OnClicked.AddDynamic(this, &UMainMenuWidget::OnKeyInteractClicked);
+	}
+	if (UButton* Button = AddKeybindRow(KeybindRight, TEXT("Inventory")))
+	{
+		Button->OnClicked.AddDynamic(this, &UMainMenuWidget::OnKeyInventoryClicked);
+	}
+	if (UButton* Button = AddKeybindRow(KeybindRight, TEXT("ToggleCamera")))
+	{
+		Button->OnClicked.AddDynamic(this, &UMainMenuWidget::OnKeyCameraClicked);
+	}
+
+	AddContent(MakeText(TEXT("Bewegen (WASD), Mausblick, Esc-Pause und C sind fest belegt."),
+		12, SecondaryTextColor), FMargin(0.0f, 4.0f, 0.0f, 6.0f));
+
+	UHorizontalBox* KeybindActions = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("KeybindActions"));
+	UButton* ResetKeybindsButton = MakeButton(TEXT("STANDARD-TASTEN ZURÜCKSETZEN"), FLinearColor(0.30f, 0.30f, 0.33f, 1.0f), 13);
+	ResetKeybindsButton->OnClicked.AddDynamic(this, &UMainMenuWidget::OnResetKeybindsClicked);
+	if (UHorizontalBoxSlot* ResetSlot = KeybindActions->AddChildToHorizontalBox(ResetKeybindsButton))
+	{
+		ResetSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+	}
+	AddContent(KeybindActions, FMargin(0.0f, 0.0f, 0.0f, 6.0f));
 
 	UHorizontalBox* ActionRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("SettingsActions"));
 	UButton* ApplyButton = MakeButton(TEXT("EINSTELLUNGEN ANWENDEN"), FLinearColor(0.20f, 0.27f, 0.30f, 1.0f), 14);
@@ -309,12 +433,203 @@ void UMainMenuWidget::OnApplyClicked()
 	}
 }
 
+// --- STEUERUNG / Key-Rebinding (ADR-019) ------------------------------------
+
+FString UMainMenuWidget::KeyButtonText(FName BindingId) const
+{
+	const FKey Key = SAOMMOKeybinds::GetKey(BindingId);
+	return Key.IsValid() ? Key.GetDisplayName().ToString() : FString(TEXT("-"));
+}
+
+FString UMainMenuWidget::BindingLabel(FName BindingId) const
+{
+	for (const SAOMMOKeybinds::FBinding& Binding : SAOMMOKeybinds::GetRegistry())
+	{
+		if (Binding.Id == BindingId)
+		{
+			return Binding.Label.ToString();
+		}
+	}
+	return BindingId.ToString();
+}
+
+void UMainMenuWidget::RefreshKeybindLabels()
+{
+	for (const TPair<FName, TObjectPtr<UButton>>& Pair : KeyButtons)
+	{
+		if (!Pair.Value)
+		{
+			continue;
+		}
+		UTextBlock* Label = Cast<UTextBlock>(Pair.Value->GetContent());
+		if (!Label)
+		{
+			continue;
+		}
+		const FString Text = (Pair.Key == CaptureBinding)
+			? FString(TEXT("TASTE DRÜCKEN ..."))
+			: KeyButtonText(Pair.Key);
+		Label->SetText(FText::FromString(Text));
+	}
+}
+
+void UMainMenuWidget::BeginCapture(FName BindingId)
+{
+	CaptureBinding = BindingId;
+	SAOMMOKeybinds::SetCapturing(true);
+	RefreshKeybindLabels();
+	if (StatusText)
+	{
+		StatusText->SetText(FText::FromString(
+			TEXT("Neue Taste oder Maustaste drücken ... (Esc bricht ab).")));
+	}
+}
+
+void UMainMenuWidget::EndCapture()
+{
+	CaptureBinding = NAME_None;
+	SAOMMOKeybinds::SetCapturing(false);
+	RefreshKeybindLabels();
+}
+
+void UMainMenuWidget::CommitCapture(FKey Key)
+{
+	const FName BindingId = CaptureBinding;
+	// Clear the capture state first: the labels below must show the *new* key.
+	CaptureBinding = NAME_None;
+	SAOMMOKeybinds::SetCapturing(false);
+	if (BindingId.IsNone())
+	{
+		return;
+	}
+
+	FString Message;
+	switch (SAOMMOKeybinds::SetKey(BindingId, Key))
+	{
+	case SAOMMOKeybinds::ESetKeyResult::Ok:
+		Message = FString::Printf(TEXT("%s = %s gespeichert."),
+			*BindingLabel(BindingId), *Key.GetDisplayName().ToString());
+		{
+			// Duplicates are allowed (except on the inventory row) but must be
+			// visible: both actions would fire from one press.
+			const TArray<FName> Conflicts = SAOMMOKeybinds::FindConflicts(BindingId, Key);
+			if (!Conflicts.IsEmpty())
+			{
+				Message += FString::Printf(TEXT(" Achtung: %s wird auch für \"%s\" verwendet."),
+					*Key.GetDisplayName().ToString(), *BindingLabel(Conflicts[0]));
+			}
+		}
+		break;
+	case SAOMMOKeybinds::ESetKeyResult::InventoryConflict:
+		Message = TEXT("Die Inventartaste muss eindeutig sein - bitte eine andere Taste wählen.");
+		break;
+	default:
+		Message = TEXT("Diese Taste kann nicht belegt werden (Esc und C sind reserviert).");
+		break;
+	}
+
+	// Persist happened inside SetKey; now push the new keys into the live
+	// mapping contexts (one Enhanced Input rebuild follows).
+	if (AMainPlayerController* PC = Cast<AMainPlayerController>(GetOwningPlayer()))
+	{
+		PC->RefreshKeybinds();
+	}
+	RefreshKeybindLabels();
+	if (StatusText)
+	{
+		StatusText->SetText(FText::FromString(Message));
+	}
+}
+
+FReply UMainMenuWidget::NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent)
+{
+	if (CaptureBinding.IsNone())
+	{
+		return Super::NativeOnKeyDown(InGeometry, InKeyEvent);
+	}
+	// Escape cancels the capture instead of becoming a binding - and never
+	// reaches the controller's pause shortcut while the capture flag is up.
+	if (InKeyEvent.GetKey() == EKeys::Escape)
+	{
+		EndCapture();
+		if (StatusText)
+		{
+			StatusText->SetText(FText::FromString(TEXT("Aufnahme abgebrochen.")));
+		}
+		return FReply::Handled();
+	}
+	CommitCapture(InKeyEvent.GetKey());
+	return FReply::Handled();
+}
+
+FReply UMainMenuWidget::NativeOnMouseButtonDown(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent)
+{
+	if (CaptureBinding.IsNone())
+	{
+		return Super::NativeOnMouseButtonDown(InGeometry, InMouseEvent);
+	}
+	// Mouse buttons are bindable (Attack defaults to LMB). The wheel arrives
+	// as OnMouseWheel and stays unbound on purpose.
+	CommitCapture(InMouseEvent.GetEffectingButton());
+	return FReply::Handled();
+}
+
+void UMainMenuWidget::OnKeySprintClicked()
+{
+	BeginCapture(TEXT("Sprint"));
+}
+
+void UMainMenuWidget::OnKeyJumpClicked()
+{
+	BeginCapture(TEXT("Jump"));
+}
+
+void UMainMenuWidget::OnKeyAttackClicked()
+{
+	BeginCapture(TEXT("Attack"));
+}
+
+void UMainMenuWidget::OnKeyInteractClicked()
+{
+	BeginCapture(TEXT("Interact"));
+}
+
+void UMainMenuWidget::OnKeyInventoryClicked()
+{
+	BeginCapture(TEXT("Inventory"));
+}
+
+void UMainMenuWidget::OnKeyCameraClicked()
+{
+	BeginCapture(TEXT("ToggleCamera"));
+}
+
+void UMainMenuWidget::OnResetKeybindsClicked()
+{
+	CaptureBinding = NAME_None;
+	SAOMMOKeybinds::SetCapturing(false);
+	SAOMMOKeybinds::ResetToDefaults();
+	if (AMainPlayerController* PC = Cast<AMainPlayerController>(GetOwningPlayer()))
+	{
+		PC->RefreshKeybinds();
+	}
+	RefreshKeybindLabels();
+	if (StatusText)
+	{
+		StatusText->SetText(FText::FromString(TEXT("Tasten auf Standard zurückgesetzt.")));
+	}
+}
+
 void UMainMenuWidget::OnPlayClicked()
 {
 	if (bIsStartingGame || !GetWorld())
 	{
 		return;
 	}
+
+	// Never carry an armed capture into the level (the flag would swallow the
+	// controller's shortcuts there).
+	EndCapture();
 
 	ApplyVideoOptions();
 	bIsStartingGame = true;

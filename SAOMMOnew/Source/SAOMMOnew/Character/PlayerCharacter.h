@@ -187,6 +187,13 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Combat")
 	void SetHealth(float NewHealth) { CurrentHealth = FMath::Clamp(NewHealth, 0.0f, MaxHealth); }
 
+	/**
+	 *  Re-applies the persisted sprint key (KeybindSettings) to the runtime
+	 *  sprint mapping; the caller requests the Enhanced Input rebuild
+	 *  (ADR-019). No-op until EnsureSprintMapping built the context.
+	 */
+	void RefreshSprintKeybind();
+
 	/** Returns the current camera mode. */
 	UFUNCTION(BlueprintCallable, Category = "Camera")
 	ECameraMode GetCameraMode() const { return CameraMode; }

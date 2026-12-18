@@ -88,6 +88,32 @@ Count: **33 table rows — 26 EN-only translatable strings, 7 language-neutral o
 * Crosshair `+` (see table C).
 * Save slots, object names, log strings — technical identifiers (rule 0).
 
+### G. Settings menu key bindings — `UI/MainMenuWidget.cpp`, `Core/KeybindSettings.h` (ADR-019, 2026-12-17)
+
+Added with the rebinding feature. These are **German in code** (same style as the pre-existing `MainMenuWidget` strings, which predate this inventory and are not enumerated here); the EN column is the proposal for the migration pass. The count line at the top of section 1 predates both. Key *names* shown on the buttons come from `FKey::GetDisplayName()` (engine strings, out of scope).
+
+| Key | Location | DE (code) | EN (proposal) | Status |
+| --- | --- | --- | --- | --- |
+| `menu.controls_header` | `MainMenuWidget.cpp` (section header) | `STEUERUNG` | `CONTROLS` | DE in code |
+| `menu.controls_fixed_note` | `MainMenuWidget.cpp` (note under the rows) | `Bewegen (WASD), Mausblick, Esc-Pause und C sind fest belegt.` | `Movement (WASD), mouse look, Esc pause and C are fixed.` | DE in code |
+| `menu.keybind_reset` | `MainMenuWidget.cpp` (reset button) | `STANDARD-TASTEN ZURÜCKSETZEN` | `RESET TO DEFAULT KEYS` | DE in code |
+| `menu.keybind_capture_label` | `MainMenuWidget.cpp` (`RefreshKeybindLabels`) | `TASTE DRÜCKEN ...` | `PRESS ANY KEY ...` | DE in code |
+| `menu.keybind_capture_status` | `MainMenuWidget.cpp` (`BeginCapture`) | `Neue Taste oder Maustaste drücken ... (Esc bricht ab).` | `Press a key or mouse button ... (Esc cancels).` | DE in code |
+| `menu.keybind_saved` | `MainMenuWidget.cpp` (`CommitCapture`, format) | `%s = %s gespeichert.` | `%s = %s saved.` | DE in code |
+| `menu.keybind_conflict` | `MainMenuWidget.cpp` (`CommitCapture`, format) | ` Achtung: %s wird auch für "%s" verwendet.` | ` Warning: %s is also used for "%s".` | DE in code |
+| `menu.keybind_inventory_conflict` | `MainMenuWidget.cpp` | `Die Inventartaste muss eindeutig sein - bitte eine andere Taste wählen.` | `The inventory key must be unique - please choose another key.` | DE in code |
+| `menu.keybind_reserved` | `MainMenuWidget.cpp` | `Diese Taste kann nicht belegt werden (Esc und C sind reserviert).` | `This key cannot be bound (Esc and C are reserved).` | DE in code |
+| `menu.keybind_cancelled` | `MainMenuWidget.cpp` (Esc / focus loss) | `Aufnahme abgebrochen.` | `Capture cancelled.` | DE in code |
+| `menu.keybind_reset_done` | `MainMenuWidget.cpp` (`OnResetKeybindsClicked`) | `Tasten auf Standard zurückgesetzt.` | `Keys reset to defaults.` | DE in code |
+| `bind.sprint` | `KeybindSettings.h` (registry label) | `Sprinten` | `Sprint` | DE in code |
+| `bind.jump` | `KeybindSettings.h` | `Springen` | `Jump` | DE in code |
+| `bind.attack` | `KeybindSettings.h` | `Angriff` | `Attack` | DE in code |
+| `bind.interact` | `KeybindSettings.h` | `Interagieren` | `Interact` | DE in code |
+| `bind.inventory` | `KeybindSettings.h` | `Inventar` | `Inventory` | DE in code |
+| `bind.camera` | `KeybindSettings.h` | `Kamera wechseln` | `Change camera` | DE in code |
+
+**Known stale strings (documented, not changed here):** `hud.equipment_title` (`EQUIPMENT  (E / I to close)`) and `hud.control_hints` (`... E interact · ... I inventory`) still name keys literally and go wrong once the interact/inventory rows are rebound — both belong to the #32 migration, which should read the keys from `SAOMMOKeybinds` at that point.
+
 ---
 
 ## 2. Existing DE/EN document pairs — meaning check (Band 7 §11)

@@ -16,6 +16,7 @@
 #include "InputAction.h"
 #include "InputActionValue.h"
 #include "InputMappingContext.h"
+#include "KeybindSettings.h"
 #include "Engine/LocalPlayer.h"
 #include "UObject/ConstructorHelpers.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -242,7 +243,8 @@ void AVRCharacter::EnsureSprintMapping()
 		if (SprintAction && SprintMapping)
 		{
 			SprintAction->ValueType = EInputActionValueType::Boolean;
-			SprintMapping->MapKey(SprintAction, EKeys::LeftShift);
+			// Same persisted sprint key as the desktop pawn (ADR-019).
+			SprintMapping->MapKey(SprintAction, SAOMMOKeybinds::GetKey(TEXT("Sprint")));
 		}
 		else
 		{

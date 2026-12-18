@@ -3,6 +3,7 @@
 #include "MainPlayerController.h"
 #include "SAOMMOnew.h"
 #include "EnhancedInputSubsystems.h"
+#include "KeybindSettings.h"
 #include "InputMappingContext.h"
 #include "InputAction.h"
 #include "InputModifiers.h"
@@ -207,6 +208,10 @@ void AMainPlayerController::BuildFallbackMapping()
 		return Index;
 	};
 
+	// Rebindable rows come from KeybindSettings (ADR-019): the persisted
+	// override wins over the hardcoded default, so a changed key is active
+	// from the very first mapping build after a restart.
+	using namespace SAOMMOKeybinds;
 	const int32 W = AddKey(MoveAction, EKeys::W);
 	const int32 D = AddKey(MoveAction, EKeys::D);
 	const int32 S = AddKey(MoveAction, EKeys::S);
@@ -214,13 +219,15 @@ void AMainPlayerController::BuildFallbackMapping()
 	// Mouse as ONE Vector2D key (stock template pattern): separate MouseX /
 	// MouseY axis keys inject on the wrong axis. Negate Y for standard look.
 	const int32 Mouse = AddKey(LookAction, EKeys::Mouse2D);
-	AddKey(JumpAction, EKeys::SpaceBar);
-	AddKey(AttackAction, EKeys::LeftMouseButton);
-	AddKey(ToggleCameraAction, EKeys::V);
-	AddKey(InteractAction, EKeys::E);
-	// I shares the interact action; APlayerCharacter::OnInteract routes a fresh
-	// I press straight to the inventory, E only interacts with a world target.
-	AddKey(InteractAction, EKeys::I);
+	AddKey(JumpAction, GetKey(TEXT("Jump")));
+	AddKey(AttackAction, GetKey(TEXT("Attack")));
+	AddKey(ToggleCameraAction, GetKey(TEXT("ToggleCamera")));
+	AddKey(InteractAction, GetKey(TEXT("Interact")));
+	// Second IA_Interact mapping: the inventory key. APlayerCharacter::
+	// OnInteract routes a fresh press of exactly this key straight to the
+	// inventory and only interacts otherwise, so both rows stay independently
+	// rebindable without a second action asset (ADR-019 §G).
+	AddKey(InteractAction, GetKey(TEXT("Inventory")));
 
 	auto Negate = [&](int32 Index, bool bX, bool bY)
 	{
@@ -255,6 +262,43 @@ void AMainPlayerController::BuildFallbackMapping()
 	Negate(A, true, false);
 	Negate(Mouse, false, true);
 	(void)D;
+}
+
+void AMainPlayerController::RefreshKeybinds()
+{
+	using namespace SAOMMOKeybinds;
+
+	if (FallbackMapping)
+	{
+		ApplyKeyToAction(FallbackMapping, JumpAction, TEXT("Jump"));
+		ApplyKeyToAction(FallbackMapping, AttackAction, TEXT("Attack"));
+		ApplyKeyToAction(FallbackMapping, ToggleCameraAction, TEXT("ToggleCamera"));
+		// Two mappings share IA_Interact: 0 = world interaction, 1 = inventory.
+		ApplyKeyToAction(FallbackMapping, InteractAction, TEXT("Interact"), 0);
+		ApplyKeyToAction(FallbackMapping, InteractAction, TEXT("Inventory"), 1);
+	}
+	else
+	{
+		// Asset IMCs are content: mutating them in place would risk saving a
+		// modified package, and this project's live path is the code fallback.
+		UE_LOG(LogTemp, Warning,
+			TEXT("SAOMMO input: keybind refresh skipped, asset mapping contexts are in use"));
+	}
+
+	if (APlayerCharacter* Possessed = Cast<APlayerCharacter>(GetPawn()))
+	{
+		Possessed->RefreshSprintKeybind();
+	}
+
+	// One rebuild for every mutation above; Enhanced Input re-reads the
+	// mapping contexts live when it processes the request.
+	if (ULocalPlayer* LocalPlayer = GetLocalPlayer())
+	{
+		if (UEnhancedInputLocalPlayerSubsystem* Subsystem = LocalPlayer->GetSubsystem<UEnhancedInputLocalPlayerSubsystem>())
+		{
+			Subsystem->RequestRebuildControlMappings();
+		}
+	}
 }
 
 void AMainPlayerController::OnPossess(APawn* InPawn)
@@ -483,6 +527,16 @@ bool AMainPlayerController::InputKey(const FInputKeyEventArgs& Params)
 			GetWorld()->GetTimerManager().ClearTimer(RespawnTimer);
 		}
 		DoRespawn();
+		return true;
+	}
+	// While the settings menu is capturing the next binding (ADR-019) the
+	// controller's own shortcuts are suspended: the widget consumes the key
+	// itself when it has focus, and this guard covers the keys that would
+	// otherwise still reach the game and fire pause or creator.
+	if (SAOMMOKeybinds::IsCapturing() && Params.Event == IE_Pressed &&
+		(Params.Key == EKeys::Escape || Params.Key == EKeys::C ||
+			Params.Key == SAOMMOKeybinds::GetKey(TEXT("Inventory"))))
+	{
 		return true;
 	}
 	// Character creator toggle: C opens it in game. While the overlay is

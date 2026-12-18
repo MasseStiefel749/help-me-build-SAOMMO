@@ -160,6 +160,13 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Pause")
 	bool IsPauseMenuOpen() const;
 
+	/**
+	 *  Re-applies the persisted keybinds (KeybindSettings) to the code-built
+	 *  mapping contexts and requests one Enhanced Input rebuild (ADR-019).
+	 *  Called by the settings menu after a change; safe to call any time.
+	 */
+	void RefreshKeybinds();
+
 	/** Save slot name (shared with UPlayerSaveGame default). */
 	UPROPERTY(EditAnywhere, Category = "Save")
 	FString SaveSlotName = TEXT("PlayerSave");
