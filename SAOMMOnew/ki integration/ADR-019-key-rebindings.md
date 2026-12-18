@@ -86,8 +86,10 @@ Mouse buttons are bindable (Attack defaults to LMB); the mouse wheel is delibera
 ## Verification
 
 * `Build.bat SAOMMOnewEditor Win64 Development → Result: Succeeded`
-* Tests: `SAOMMOnew.Input.KeybindDefaults`, `.KeybindPersistence`, `.KeybindConflicts`, `.KeybindContextMutation` — **27/27 grün** (Run `20261217-234130`, 5 Stufen GRUEN, Log-Scan 0 Verstöße)
+* Tests: `SAOMMOnew.Input.KeybindDefaults`, `.KeybindPersistence`, `.KeybindConflicts`, `.KeybindContextMutation` plus the rendering-contract test `SAOMMOnew.UI.RebuildWidgetBuildsTreeBeforeFirstTakeWidget` — **28/28 grün** (Run `20261218-145919`, 5 Stufen GRUEN, Log-Scan 0 Verstöße)
 * Input audit: `Content/Python/input_audit.py` → `Saved/InputAudit.txt` `success=True`, 7/7 actions with ≥1 key (defaults are unchanged by this row — the audit still matches the registry)
+* Visual (PrintWindow, 1280×720 window / 1920×1080 viewport): menu complete and centered, HUD HP/Lv visible, inventory text 100% inside its panel, crosshair centroid (648,392) vs. target (648,391), pause + character creator render (screenshots in `Saved/Screenshots/`, not committed)
+* Rendering root cause fixed across all six code-built widgets (`RebuildWidget` override — see PROJECT-STATE 2026-12-18): the tree must exist before the first `TakeWidget`, otherwise `RebuildWidget` falls back to an empty `SSpacer`.
 
 ## Open (deliberately)
 
