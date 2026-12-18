@@ -14,6 +14,7 @@
 #include "ProgressionComponent.h"
 #include "InteractionComponent.h"
 #include "InventoryComponent.h"
+#include "KeybindSettings.h"
 #include "Sword.h"
 
 TSharedRef<SWidget> UPlayerHudWidget::RebuildWidget()
@@ -40,6 +41,7 @@ void UPlayerHudWidget::NativeConstruct()
 	Super::NativeConstruct();
 
 	BuildHudLayout();
+	RefreshControlHints();
 
 	SetStats(1.0f, 1.0f, 1, 0.0f, FString());
 	UE_LOG(LogGame, Display, TEXT("HUD: constructed (bar=%d cross=%d inv=%d)"),
@@ -101,8 +103,7 @@ void UPlayerHudWidget::BuildHudLayout()
 		InvBorder->SetBrushColor(FLinearColor(0.02f, 0.03f, 0.05f, 0.92f));
 		InvBorder->SetPadding(FMargin(24.0f));
 		InventoryPanel = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("InventoryPanel"));
-		UTextBlock* InvTitle = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("InvTitle"));
-		InvTitle->SetText(FText::FromString(TEXT("EQUIPMENT  (E / I to close)")));
+		InvTitle = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("InvTitle"));
 		InvTitle->SetColorAndOpacity(FLinearColor(0.4f, 0.9f, 1.0f));
 		InvBody = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("InvBody"));
 		InvBody->SetColorAndOpacity(FLinearColor(0.92f, 0.92f, 0.92f));
@@ -127,7 +128,41 @@ void UPlayerHudWidget::BuildHudLayout()
 				InvSlot->SetAlignment(FVector2D(0.5f, 0.5f));
 			}
 		}
+
+		// The title carries key names, so fill it here and not only in
+		// NativeConstruct: the tree is already painted by then, and a bare
+		// TakeWidget (automation) never runs NativeConstruct at all.
+		RefreshControlHints();
 	}
+}
+
+/**
+ *  Reads the rebindable rows (KeybindSettings, ADR-019) into the equipment
+ *  title, the focus prefix and the control-hints line. The HUD used to name
+ *  E / I / V / Shift / LMB literally, which became wrong the moment the
+ *  settings menu could change them (ADR-019 §G, migration row #32).
+ */
+void UPlayerHudWidget::RefreshControlHints()
+{
+	using namespace SAOMMOKeybinds;
+
+	InteractKeyName = GetKey(TEXT("Interact")).GetDisplayName().ToString();
+	const FString InventoryKey = GetKey(TEXT("Inventory")).GetDisplayName().ToString();
+	const FString AttackKey = GetKey(TEXT("Attack")).GetDisplayName().ToString();
+	const FString CameraKey = GetKey(TEXT("ToggleCamera")).GetDisplayName().ToString();
+	const FString SprintKey = GetKey(TEXT("Sprint")).GetDisplayName().ToString();
+
+	if (InvTitle)
+	{
+		InvTitle->SetText(FText::FromString(
+			FString::Printf(TEXT("EQUIPMENT  (%s / %s to close)"), *InteractKeyName, *InventoryKey)));
+	}
+
+	// WASD and mouse look stay fixed (ADR-019 §B); every named key comes from
+	// the registry, so the line follows a rebind instead of going stale.
+	ControlHintsLine = FString::Printf(
+		TEXT("WASD move · Mouse look · %s attack · %s interact · %s camera · %s sprint · %s inventory"),
+		*AttackKey, *InteractKeyName, *CameraKey, *SprintKey, *InventoryKey);
 }
 
 void UPlayerHudWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
@@ -196,6 +231,10 @@ void UPlayerHudWidget::ToggleInventory()
 
 void UPlayerHudWidget::RefreshInventory()
 {
+	// Fresh key names first: the hint line at the bottom has to match the
+	// bindings the player is actually using (ADR-019 §G).
+	RefreshControlHints();
+
 	if (!InvBody)
 	{
 		return;
@@ -250,7 +289,8 @@ void UPlayerHudWidget::RefreshInventory()
 		Body += TEXT("(empty — kill enemies, grab pickups)\n");
 	}
 
-	Body += TEXT("\nWASD move · Mouse look · LMB attack · E interact · V camera · Shift sprint · I inventory");
+	Body += TEXT("\n");
+	Body += ControlHintsLine;
 	InvBody->SetText(FText::FromString(Body));
 }
 
@@ -271,6 +311,10 @@ void UPlayerHudWidget::SetStats(float CurrentHealth, float MaxHealth, int32 Leve
 	}
 	if (FocusText)
 	{
-		FocusText->SetText(FText::FromString(FocusName.IsEmpty() ? FString() : FString::Printf(TEXT("[E] %s"), *FocusName)));
+		// Focus hint names the current interact key (KeybindSettings), so it
+		// stays correct after a rebind; "E" only before the first refresh.
+		const FString FocusKey = InteractKeyName.IsEmpty() ? FString(TEXT("E")) : InteractKeyName;
+		FocusText->SetText(FText::FromString(
+			FocusName.IsEmpty() ? FString() : FString::Printf(TEXT("[%s] %s"), *FocusKey, *FocusName)));
 	}
 }

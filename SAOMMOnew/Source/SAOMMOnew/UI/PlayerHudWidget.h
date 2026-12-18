@@ -37,6 +37,18 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "HUD")
 	bool IsInventoryOpen() const { return bInventoryOpen; }
 
+	/**
+	 *  Re-reads the rebindable keys (KeybindSettings, ADR-019) into the
+	 *  equipment title, the focus prefix and the control-hints line, so the
+	 *  HUD never shows a key the player has changed. Called when the tree is
+	 *  built, on construct and whenever the inventory opens; public so the
+	 *  automation test can drive it after a rebind.
+	 */
+	void RefreshControlHints();
+
+	/** The control-hints line as last built (keys from KeybindSettings). */
+	const FString& GetControlHintsLine() const { return ControlHintsLine; }
+
 protected:
 
 	virtual void NativeConstruct() override;
@@ -72,8 +84,18 @@ protected:
 	UPROPERTY()
 	TObjectPtr<UBorder> InvBorder = nullptr;
 
+	/** Equipment title; its "(E / I to close)" hint follows the keybinds. */
+	UPROPERTY()
+	TObjectPtr<UTextBlock> InvTitle = nullptr;
+
 	UPROPERTY()
 	TObjectPtr<UTextBlock> InvBody = nullptr;
+
+	/** Interact key name (e.g. "E"), kept for the per-tick focus prefix. */
+	FString InteractKeyName;
+
+	/** Control-hints line built from KeybindSettings by RefreshControlHints. */
+	FString ControlHintsLine;
 
 	bool bInventoryOpen = false;
 

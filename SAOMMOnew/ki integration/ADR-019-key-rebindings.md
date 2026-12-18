@@ -69,7 +69,7 @@ Mouse buttons are bindable (Attack defaults to LMB); the mouse wheel is delibera
 
 * **Only the code-built contexts are rebindable.** If `DefaultMappingContexts` ever gets a populated asset IMC, `RefreshKeybinds()` logs a warning and changes nothing (mutating content packages was rejected in §D). Today's live path is the fallback, so this is the path that matters.
 * **VR follows only the sprint row** (both `EnsureSprintMapping` implementations read `GetKey("Sprint")` at build time). Motion-controller bindings are a separate device mapping, not extra keyboard keys — out of scope, as the external review also recommended.
-* **Two HUD strings still name keys literally:** `EQUIPMENT  (E / I to close)` (`PlayerHudWidget.cpp:67`, `hud.equipment_title`) and the control-hints line (`PlayerHudWidget.cpp:212`, `hud.control_hints`) go stale the moment the interact/inventory rows are rebound. Both are pre-existing strings; reading the keys at runtime belongs to the string-inventory migration (#32), not to this change.
+* **Two HUD strings still name keys literally:** `EQUIPMENT  (E / I to close)` (`PlayerHudWidget.cpp:67`, `hud.equipment_title`) and the control-hints line (`PlayerHudWidget.cpp:212`, `hud.control_hints`) go stale the moment the interact/inventory rows are rebound. Both are pre-existing strings; reading the keys at runtime belongs to the string-inventory migration (#32), not to this change. **Closed 2026-12-18:** `UPlayerHudWidget::RefreshControlHints()` now builds both strings (and the `[E]` focus prefix) from `SAOMMOKeybinds`, called on tree build, construct and inventory open; test `SAOMMOnew.UI.HudControlHintsFollowKeybinds`. The remaining #32 work is only the DE/EN translation of those strings, not their key names.
 * **No automation test presses a rebound key.** The four `SAOMMOnew.Input.*` tests cover the registry/defaults, the GConfig roundtrip + reserved keys, conflict policy, and the mapping mutation (including occurrence addressing). Proving that the rebuilt mapping *fires* the action needs a live input simulation the bare test world cannot drive (same gap class as the documented `SAOMMOInteractTests` trace gap).
 * **Stale `CoreRedirects` are untouched.** They keep `IMC_SAOMMO.uasset` / `BP_SAOMMO*` unladable but do not affect the code fallback; the cleanup (delete the redirects or recreate the packages) is its own row, not a prerequisite for rebinding.
 * Capture state is a single global flag: correct for a single-player, game-thread game; a multiplayer or split-screen build would need it per local player.
@@ -93,7 +93,7 @@ Mouse buttons are bindable (Attack defaults to LMB); the mouse wheel is delibera
 
 ## Open (deliberately)
 
-Gamepad capture, VR-hand bindings, the stale `E / I` HUD string, the stale `CoreRedirects` cleanup, and a live "rebound key fires the action" integration test.
+Gamepad capture, VR-hand bindings, the stale `CoreRedirects` cleanup, and a live "rebound key fires the action" integration test. (The stale `E / I` HUD string was closed on 2026-12-18, see §G.)
 
 ## Revert
 

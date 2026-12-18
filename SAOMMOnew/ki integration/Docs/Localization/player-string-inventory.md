@@ -112,7 +112,7 @@ Added with the rebinding feature. These are **German in code** (same style as th
 | `bind.inventory` | `KeybindSettings.h` | `Inventar` | `Inventory` | DE in code |
 | `bind.camera` | `KeybindSettings.h` | `Kamera wechseln` | `Change camera` | DE in code |
 
-**Known stale strings (documented, not changed here):** `hud.equipment_title` (`EQUIPMENT  (E / I to close)`) and `hud.control_hints` (`... E interact · ... I inventory`) still name keys literally and go wrong once the interact/inventory rows are rebound — both belong to the #32 migration, which should read the keys from `SAOMMOKeybinds` at that point.
+**Update 2026-12-18:** `hud.equipment_title` and `hud.control_hints` no longer hardcode their keys — `UPlayerHudWidget::RefreshControlHints()` reads the current binding from `SAOMMOKeybinds` for the title (`EQUIPMENT  (%s / %s to close)`), the hints line and the `[E]` focus prefix (test `SAOMMOnew.UI.HudControlHintsFollowKeybinds`). What is left for the #32 migration on both strings is the DE/EN translation of the surrounding words, not the key names.
 
 ---
 
