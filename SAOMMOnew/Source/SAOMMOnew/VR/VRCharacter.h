@@ -12,6 +12,7 @@ class USceneComponent;
 class UCameraComponent;
 class UMotionControllerComponent;
 class UCombatComponent;
+class UInteractionComponent;
 class ASword;
 class UInputAction;
 class UInputMappingContext;
@@ -43,6 +44,11 @@ struct FInputActionValue;
  *  so a desktop session stays controllable and recordable while an XR system
  *  registers this pawn (Nachttest Fund 8: pawn spawned immobile whenever the
  *  Oculus runtime ran, even with no headset worn).
+ *
+ *  ADR-020 (interaction): owns an InteractionComponent like the desktop pawn.
+ *  The focus trace aims from the HMD (GetActorEyesViewPoint is overridden),
+ *  and IA_Interact routes the interact key to the world and the inventory key
+ *  to the inventory screen - the same key-state routing APlayerCharacter uses.
  */
 UCLASS(Blueprintable)
 class AVRCharacter : public ACharacter
@@ -72,6 +78,10 @@ class AVRCharacter : public ACharacter
 	/** Combat component; owns swing detection and arms the sword (Band 2 §8). */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components", meta = (AllowPrivateAccess = "true"))
 	UCombatComponent* CombatComponent;
+
+	/** Forward interaction trace (Band 3 §6). Focus aims from the HMD (ADR-020). */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components", meta = (AllowPrivateAccess = "true"))
+	UInteractionComponent* Interaction;
 
 	/** Sword class spawned and attached to the right hand on BeginPlay. */
 	UPROPERTY(EditDefaultsOnly, Category = "Combat")
@@ -111,6 +121,28 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Combat")
 	ASword* GetEquippedSword() const { return EquippedSword; }
 
+	/** Interaction component (focus trace + Interact, Band 3 §6). */
+	UFUNCTION(BlueprintCallable, Category = "Interaction")
+	UInteractionComponent* GetInteraction() const { return Interaction; }
+
+	/**
+	 *  Shared IA_Interact routing (ADR-020): bInventoryKey = true toggles the
+	 *  inventory screen, false runs the interaction trace. Mirrors
+	 *  APlayerCharacter::HandleInteractKey - the two pawns cannot share a base
+	 *  class (ADR-017c rejected the rebase), so keep them in step.
+	 *  Public so the automation test can drive it without live input.
+	 */
+	void HandleInteractKey(bool bInventoryKey);
+
+	/**
+	 *  In VR the eyes are the HMD, not the capsule plus control rotation:
+	 *  InteractionComponent traces from GetActorEyesViewPoint, so the focus
+	 *  follows where the player actually looks. CalcCamera is unaffected -
+	 *  AActor::CalcCamera uses the active camera component (VRCamera) and
+	 *  returns before reaching this call.
+	 */
+	virtual void GetActorEyesViewPoint(FVector& OutLocation, FRotator& OutRotation) const override;
+
 	/** Band 3 §11 damage entry point (Enemy::PerformAttack calls TakeDamage). */
 	virtual float TakeDamage(float Damage, const struct FDamageEvent& DamageEvent,
 		class AController* EventInstigator, AActor* DamageCauser) override;
@@ -141,6 +173,10 @@ protected:
 	UPROPERTY(EditAnywhere, Category = "Input")
 	UInputAction* AttackAction;
 
+	/** Interact Input Action (same asset as the desktop pawn; E / I share it). */
+	UPROPERTY(EditAnywhere, Category = "Input")
+	UInputAction* InteractAction;
+
 	/** Jump Input Action. */
 	UPROPERTY(EditAnywhere, Category = "Input")
 	UInputAction* JumpAction;
@@ -164,6 +200,7 @@ protected:
 	void OnMove(const FInputActionValue& Value);
 	void OnLook(const FInputActionValue& Value);
 	void OnAttack(const FInputActionValue& Value);
+	void OnInteract(const FInputActionValue& Value);
 	void OnJump(const FInputActionValue& Value);
 	void OnSprintStarted(const FInputActionValue& Value);
 	void OnSprintStopped(const FInputActionValue& Value);

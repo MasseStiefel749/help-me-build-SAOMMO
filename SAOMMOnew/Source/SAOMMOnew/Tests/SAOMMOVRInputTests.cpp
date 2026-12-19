@@ -5,6 +5,8 @@
 #include "SAOMMOTestWorld.h"
 #include "VRCharacter.h"
 #include "PlayerCharacter.h"
+#include "MainPlayerController.h"
+#include "Camera/CameraComponent.h"
 #include "EnhancedInputComponent.h"
 #include "InputAction.h"
 #include "InputMappingContext.h"
@@ -91,10 +93,10 @@ namespace SAOMMOVRInputTest
  *    UEnhancedInputComponent — i.e. DefaultInput.ini's DefaultInputComponentClass
  *    is honoured, without which the Cast<> in SetupPlayerInputComponent would
  *    silently bind nothing,
- *  - all five actions are wired: IA_Move/IA_Look (Triggered), IA_Jump/IA_Attack
- *    (Started) bound once each, and the code-only Shift sprint action built by
- *    EnsureSprintMapping (action + mapping context present) bound three times
- *    (Started/Completed/Canceled).
+ *  - all six actions are wired: IA_Move/IA_Look (Triggered), IA_Jump/IA_Attack/
+ *    IA_Interact (Started) bound once each, and the code-only Shift sprint
+ *    action built by EnsureSprintMapping (action + mapping context present)
+ *    bound three times (Started/Completed/Canceled).
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSAOMMOVRInputBindingsTest,
 	"SAOMMOnew.Input.VRDesktopFallback",
@@ -206,22 +208,26 @@ bool FSAOMMOVRInputBindingsTest::RunTest(const FString& Parameters)
 	const UInputAction* Look = Cast<UInputAction>(GetObjectProp(VR, TEXT("LookAction")));
 	const UInputAction* Jump = Cast<UInputAction>(GetObjectProp(VR, TEXT("JumpAction")));
 	const UInputAction* Attack = Cast<UInputAction>(GetObjectProp(VR, TEXT("AttackAction")));
+	const UInputAction* Interact = Cast<UInputAction>(GetObjectProp(VR, TEXT("InteractAction")));
 
 	TestNotNull(TEXT("IA_Move asset loaded"), Move);
 	TestNotNull(TEXT("IA_Look asset loaded"), Look);
 	TestNotNull(TEXT("IA_Jump asset loaded"), Jump);
 	TestNotNull(TEXT("IA_Attack asset loaded"), Attack);
+	TestNotNull(TEXT("IA_Interact asset loaded"), Interact);
 
 	TestEqual(TEXT("IA_Move bound once"), CountBindings(Enhanced, Move), 1);
 	TestEqual(TEXT("IA_Look bound once"), CountBindings(Enhanced, Look), 1);
 	TestEqual(TEXT("IA_Jump bound once"), CountBindings(Enhanced, Jump), 1);
 	TestEqual(TEXT("IA_Attack bound once"), CountBindings(Enhanced, Attack), 1);
+	TestEqual(TEXT("IA_Interact bound once"), CountBindings(Enhanced, Interact), 1);
 
 	// R14 trigger-event contract: same events as APlayerCharacter.
 	TestTrue(TEXT("IA_Move uses Triggered"), HasTriggerEvent(Enhanced, Move, ETriggerEvent::Triggered));
 	TestTrue(TEXT("IA_Look uses Triggered"), HasTriggerEvent(Enhanced, Look, ETriggerEvent::Triggered));
 	TestTrue(TEXT("IA_Jump uses Started"), HasTriggerEvent(Enhanced, Jump, ETriggerEvent::Started));
 	TestTrue(TEXT("IA_Attack uses Started"), HasTriggerEvent(Enhanced, Attack, ETriggerEvent::Started));
+	TestTrue(TEXT("IA_Interact uses Started"), HasTriggerEvent(Enhanced, Interact, ETriggerEvent::Started));
 
 	// --- Code-only Shift sprint (EnsureSprintMapping ran inside setup) --------
 	const UInputAction* Sprint = Cast<UInputAction>(GetObjectProp(VR, TEXT("SprintAction")));
@@ -233,6 +239,75 @@ bool FSAOMMOVRInputBindingsTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("Sprint uses Canceled"), HasTriggerEvent(Enhanced, Sprint, ETriggerEvent::Canceled));
 	}
 	TestNotNull(TEXT("SprintMapping (Shift IMC) built"), GetObjectProp(VR, TEXT("SprintMapping")));
+
+	SAOMMOTest::DestroyTestWorld(World);
+	return true;
+}
+
+/**
+ *  ADR-020 interaction contract: the VR pawn owns the same interaction
+ *  component as the desktop pawn, routes the shared IA_Interact key through
+ *  HandleInteractKey exactly like APlayerCharacter (E = world, I = inventory,
+ *  both safe no-ops in a bare world), and aims its eyes from the HMD camera,
+ *  so InteractionComponent's focus trace follows where the player looks.
+ *  OnInteract itself stays protected; its key-state routing is proven by
+ *  packaged-game logs (SAOMMO input: VR OnInteract lines), not here.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSAOMMOVRInteractRoutingTest,
+	"SAOMMOnew.VR.InteractRouting",
+	EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+
+bool FSAOMMOVRInteractRoutingTest::RunTest(const FString& Parameters)
+{
+	UWorld* World = SAOMMOTest::CreateTestWorld();
+	if (!TestNotNull(TEXT("Test world created"), World))
+	{
+		return false;
+	}
+
+	AVRCharacter* VR = World->SpawnActor<AVRCharacter>(FVector::ZeroVector, FRotator::ZeroRotator);
+	AMainPlayerController* Controller = World->SpawnActor<AMainPlayerController>();
+	if (!TestNotNull(TEXT("VR pawn spawned"), VR)
+		|| !TestNotNull(TEXT("MainPlayerController spawned"), Controller))
+	{
+		SAOMMOTest::DestroyTestWorld(World);
+		return false;
+	}
+	Controller->Possess(VR);
+
+	if (!TestNotNull(TEXT("VR pawn owns an interaction component"), VR->GetInteraction()))
+	{
+		SAOMMOTest::DestroyTestWorld(World);
+		return false;
+	}
+
+	// E-path (false): no focused target in a bare world — safe no-op.
+	VR->HandleInteractKey(false);
+	TestTrue(TEXT("E without target is a safe no-op"), true);
+
+	// I-path (true): no HUD in a bare world — ToggleInventory must be null-safe.
+	VR->HandleInteractKey(true);
+	TestTrue(TEXT("I without HUD is a safe no-op"), true);
+
+	// Eyes contract (ADR-020): the focus trace aims from the HMD camera, not
+	// the capsule origin. Offset the camera so a Super:: fallback (capsule +
+	// control rotation) would produce a different answer.
+	if (UCameraComponent* Camera = Cast<UCameraComponent>(SAOMMOVRInputTest::GetObjectProp(VR, TEXT("VRCamera"))))
+	{
+		Camera->SetRelativeLocation(FVector(0.0f, 0.0f, 70.0f));
+
+		FVector OutLocation = FVector::ZeroVector;
+		FRotator OutRotation = FRotator::ZeroRotator;
+		VR->GetActorEyesViewPoint(OutLocation, OutRotation);
+
+		TestEqual(TEXT("Eyes are the HMD camera location"), OutLocation, Camera->GetComponentLocation());
+		TestEqual(TEXT("Eyes are the HMD camera rotation"), OutRotation, Camera->GetComponentRotation());
+		TestTrue(TEXT("Eyes differ from the capsule origin"), !OutLocation.Equals(VR->GetActorLocation()));
+	}
+	else
+	{
+		AddError(TEXT("VR pawn has no VRCamera component"));
+	}
 
 	SAOMMOTest::DestroyTestWorld(World);
 	return true;

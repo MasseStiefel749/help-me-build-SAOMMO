@@ -11,6 +11,8 @@
 #include "MotionControllerComponent.h"
 #include "Sword.h"
 #include "CombatComponent.h"
+#include "InteractionComponent.h"
+#include "MainPlayerController.h"
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
 #include "InputAction.h"
@@ -59,6 +61,10 @@ AVRCharacter::AVRCharacter()
 	// (audit P8; the component itself is not modified).
 	CombatComponent = CreateDefaultSubobject<UCombatComponent>(TEXT("CombatComponent"));
 
+	// Interaction (Band 3 §6, ADR-020): same component, range and channel as
+	// the desktop pawn, so pickups/anvil resolve through the same code path.
+	Interaction = CreateDefaultSubobject<UInteractionComponent>(TEXT("InteractionComponent"));
+
 	// Desktop-fallback actions (backlog #16): same FObjectFinder defaults as
 	// APlayerCharacter and AMainPlayerController, so the pawn's bindings and
 	// the controller's fallback mapping always agree on the assets.
@@ -66,10 +72,12 @@ AVRCharacter::AVRCharacter()
 	static ConstructorHelpers::FObjectFinder<UInputAction> LookObj(TEXT("/Game/Input/IA_Look"));
 	static ConstructorHelpers::FObjectFinder<UInputAction> JumpObj(TEXT("/Game/Input/IA_Jump"));
 	static ConstructorHelpers::FObjectFinder<UInputAction> AttackObj(TEXT("/Game/Input/IA_Attack"));
+	static ConstructorHelpers::FObjectFinder<UInputAction> InteractObj(TEXT("/Game/Input/IA_Interact"));
 	if (MoveObj.Succeeded()) { MoveAction = MoveObj.Object; }
 	if (LookObj.Succeeded()) { LookAction = LookObj.Object; }
 	if (JumpObj.Succeeded()) { JumpAction = JumpObj.Object; }
 	if (AttackObj.Succeeded()) { AttackAction = AttackObj.Object; }
+	if (InteractObj.Succeeded()) { InteractAction = InteractObj.Object; }
 
 	DefaultSwordClass = ASword::StaticClass();
 }
@@ -154,6 +162,44 @@ bool AVRCharacter::IsXRSessionActive()
 		&& GEngine->XRSystem->IsHeadTrackingAllowed();
 }
 
+void AVRCharacter::HandleInteractKey(bool bInventoryKey)
+{
+	// Same routing as APlayerCharacter::HandleInteractKey (ADR-020): the two
+	// pawns cannot share a base class (ADR-017c rejected the rebase), so the
+	// split is kept in step by hand — inventory key toggles the inventory
+	// screen, everything else runs the interaction trace.
+	if (bInventoryKey)
+	{
+		if (AMainPlayerController* MainPC = Cast<AMainPlayerController>(GetController()))
+		{
+			MainPC->ToggleInventory();
+		}
+		return;
+	}
+
+	if (Interaction)
+	{
+		Interaction->Interact();
+	}
+}
+
+void AVRCharacter::GetActorEyesViewPoint(FVector& OutLocation, FRotator& OutRotation) const
+{
+	// In VR the eyes are the HMD, not the capsule plus control rotation:
+	// InteractionComponent aims its focus trace from here, so the focus
+	// follows where the player actually looks (ADR-020). CalcCamera is
+	// unaffected - AActor::CalcCamera uses the active camera component
+	// (VRCamera) and returns before reaching this call. CDO / bare test
+	// worlds without a camera fall back to the engine default.
+	if (VRCamera)
+	{
+		OutLocation = VRCamera->GetComponentLocation();
+		OutRotation = VRCamera->GetComponentRotation();
+		return;
+	}
+	Super::GetActorEyesViewPoint(OutLocation, OutRotation);
+}
+
 float AVRCharacter::TakeDamage(float Damage, const struct FDamageEvent& DamageEvent,
 	class AController* EventInstigator, AActor* DamageCauser)
 {
@@ -205,6 +251,10 @@ void AVRCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCompone
 		{
 			EnhancedInput->BindAction(AttackAction, ETriggerEvent::Started, this, &AVRCharacter::OnAttack);
 		}
+		if (InteractAction)
+		{
+			EnhancedInput->BindAction(InteractAction, ETriggerEvent::Started, this, &AVRCharacter::OnInteract);
+		}
 		if (JumpAction)
 		{
 			EnhancedInput->BindAction(JumpAction, ETriggerEvent::Started, this, &AVRCharacter::OnJump);
@@ -224,9 +274,9 @@ void AVRCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCompone
 
 	// Smoke marker (backlog #16): proves the fallback ran on the possessed
 	// pawn — grep "VR input" in a -game boot log next to pawn=VRCharacter.
-	UE_LOG(LogGame, Display, TEXT("VR input: desktop fallback bound (move=%d look=%d jump=%d attack=%d sprint=%d)"),
+	UE_LOG(LogGame, Display, TEXT("VR input: desktop fallback bound (move=%d look=%d jump=%d attack=%d interact=%d sprint=%d)"),
 		MoveAction ? 1 : 0, LookAction ? 1 : 0, JumpAction ? 1 : 0,
-		AttackAction ? 1 : 0, SprintAction ? 1 : 0);
+		AttackAction ? 1 : 0, InteractAction ? 1 : 0, SprintAction ? 1 : 0);
 }
 
 void AVRCharacter::EnsureSprintMapping()
@@ -325,6 +375,27 @@ void AVRCharacter::OnAttack(const FInputActionValue& Value)
 	{
 		InputFrame->CurrentFrame.bAttack = true;
 	}
+}
+
+void AVRCharacter::OnInteract(const FInputActionValue& Value)
+{
+	// Same split as APlayerCharacter::OnInteract (ADR-020): the inventory key
+	// always toggles the inventory screen, the interact key only touches the
+	// focused world target. Both keys share IA_Interact, so the inventory
+	// press is detected via key state - the key itself comes from
+	// KeybindSettings (ADR-019), so the row stays rebindable in the menu.
+	if (!Interaction)
+	{
+		return;
+	}
+
+	bool bInventoryKey = false;
+	if (APlayerController* PC = Cast<APlayerController>(GetController()))
+	{
+		bInventoryKey = PC->WasInputKeyJustPressed(SAOMMOKeybinds::GetKey(TEXT("Inventory")));
+		UE_LOG(LogGame, Display, TEXT("SAOMMO input: VR OnInteract fired, inventory-just-pressed=%d"), bInventoryKey ? 1 : 0);
+	}
+	HandleInteractKey(bInventoryKey);
 }
 
 void AVRCharacter::OnJump(const FInputActionValue& Value)
