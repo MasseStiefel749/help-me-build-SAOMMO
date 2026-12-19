@@ -2,7 +2,7 @@
 
 **Status:** Inventory — the DE column contains **proposals**, not approved canon
 **Authority:** Band 7 §11 (bilingual, canonical meaning is the source of truth), Band 6 §19 (no invented facts), Band 7 §12 (no invented lore)
-**Date:** 2026-09-25 (Dauerbetrieb R25, backlog #32)
+**Date:** 2026-09-25 (Dauerbetrieb R25, backlog #32) · **Re-audit:** 2026-12-19 (line drift corrected, sections G/H verified or added, scope gaps recorded)
 **Purpose:** single source for the future `NSLOCTEXT`/`FText` migration of every player-facing string in the SAOMMO game code.
 
 ---
@@ -19,58 +19,58 @@
 
 ## 1. Code-HUD strings (all player-visible literals in `Source/SAOMMOnew`)
 
-Count: **33 table rows — 26 EN-only translatable strings, 7 language-neutral or pure-format rows**. **Zero German strings exist in the code today** (grep for umlauts: no hits).
+Count (re-audited 2026-12-19): **60 table rows** — A 2, B 11, C 14, D 7, E 2, G 17, H 7 (section F = language-neutral, no rows). The original "33 rows / zero German strings" claim predates sections G and H: German-in-code strings do exist (G and H), and the non-keybind `MainMenuWidget` strings are a recorded known gap (see H). Line numbers below were re-verified against the code on 2026-12-19.
 
 ### A. Death screen — `UI/DeathScreenWidget.cpp` (Band 3 §11)
 
 | Key | Location | EN (code) | DE (proposal) | Status |
 | --- | --- | --- | --- | --- |
-| `death.title` | L29 | `YOU DIED` | `DU BIST GESTORBEN` | code-EN only |
-| `death.respawn` | L34, L65 (set twice) | `PRESS ANY KEY TO RESPAWN` | `BELIEBIGE TASTE DRÜCKEN ZUM WIEDERAUFSTARTEN` | code-EN only |
+| `death.title` | L56 | `YOU DIED` | `DU BIST GESTORBEN` | code-EN only |
+| `death.respawn` | L61, L91 (set twice) | `PRESS ANY KEY TO RESPAWN` | `BELIEBIGE TASTE DRÜCKEN ZUM WIEDERAUFSTARTEN` | code-EN only |
 
 ### B. Character creator — `UI/SAOCharacterCreatorWidget.cpp` (ADR-016)
 
 | Key | Location | EN (code) | DE (proposal) | Status |
 | --- | --- | --- | --- | --- |
-| `creator.title` | L490 | `CHARACTER CREATOR` | `CHARAKTER-ERSTELLER` | code-EN only |
-| `creator.name_hint` | L512 (hint) | `Hero` | `Held` | code-EN only; same default as `SAOCharacterData.h:87` |
-| `creator.name` | L513 | `Name` | `Name` | identical in both languages |
-| `creator.body` | L516 | `Body` | `Körper` | code-EN only |
-| `creator.skin` | L518 | `Skin color` | `Hautfarbe` | code-EN only |
-| `creator.hair` | L522 | `Hair color` | `Haarfarbe` | code-EN only |
-| `creator.eye` | L526 | `Eye color` | `Augenfarbe` | code-EN only |
-| `creator.confirm` | L533 | `CONFIRM` | `BESTÄTIGEN` | code-EN only |
-| `creator.cancel` | L534 | `CANCEL` | `ABBRECHEN` | code-EN only |
-| `creator.body.manny` | L45 | `Manny (Male)` | `Manny (männlich)` | proper name kept; parenthetical translated |
-| `creator.body.quinn` | L46 | `Quinn (Female)` | `Quinn (weiblich)` | proper name kept; parenthetical translated |
+| `creator.title` | L505 | `CHARACTER CREATOR` | `CHARAKTER-ERSTELLER` | code-EN only |
+| `creator.name_hint` | L527 (hint) | `Hero` | `Held` | code-EN only; same default as `SAOCharacterData.h:87` |
+| `creator.name` | L528 | `Name` | `Name` | identical in both languages |
+| `creator.body` | L531 | `Body` | `Körper` | code-EN only |
+| `creator.skin` | L533 | `Skin color` | `Hautfarbe` | code-EN only |
+| `creator.hair` | L537 | `Hair color` | `Haarfarbe` | code-EN only |
+| `creator.eye` | L541 | `Eye color` | `Augenfarbe` | code-EN only |
+| `creator.confirm` | L548 | `CONFIRM` | `BESTÄTIGEN` | code-EN only |
+| `creator.cancel` | L549 | `CANCEL` | `ABBRECHEN` | code-EN only |
+| `creator.body.manny` | L60 | `Manny (Male)` | `Manny (männlich)` | proper name kept; parenthetical translated |
+| `creator.body.quinn` | L61 | `Quinn (Female)` | `Quinn (weiblich)` | proper name kept; parenthetical translated |
 
 ### C. Player HUD — `UI/PlayerHudWidget.cpp` (ADR-010)
 
 | Key | Location | EN (code) | DE (proposal) | Status |
 | --- | --- | --- | --- | --- |
-| `hud.crosshair` | L41 | `+` | — | language-neutral, no key needed |
-| `hud.equipment_title` | L67 | `EQUIPMENT  (E / I to close)` | `AUSRÜSTUNG  (E / I schließt)` | code-EN only |
-| `hud.no_character` | L166 | `(no character)` | `(kein Charakter)` | code-EN only |
-| `hud.body_levels` | L180 (format) | `Lv %d   XP %.0f / %.0f` | unchanged (abbreviation, neutral) | numeric format |
-| `hud.body_hp` | L181 (format) | `HP %.0f / %.0f` | unchanged (`HP` neutral) | numeric format |
-| `hud.weapon_sword` | L185 (format) | `Weapon: Sword  (DMG %.0f)` | `Waffe: Schwert  (SCHADEN %.0f)` | code-EN only |
-| `hud.weapon_none` | L189 | `Weapon: -` | `Waffe: -` | code-EN only |
-| `hud.inventory_title` | L192 | `--- Inventory ---` | `--- Inventar ---` | code-EN only |
-| `hud.item_row` | L204 (format) | `%s  x%d` | unchanged — name comes from `Item.DisplayName` (FText) | numeric format |
-| `hud.inventory_empty` | L209 | `(empty — kill enemies, grab pickups)` | `(leer — besiege Gegner, sammle Beute)` | code-EN only |
-| `hud.control_hints` | L212 | `WASD move · Mouse look · LMB attack · E interact · V camera · Shift sprint · I inventory` | `WASD Bewegen · Maus Umsehen · LMB Angreifen · E Interagieren · V Kamera · Shift Sprinten · I Inventar` | code-EN only |
-| `hud.hp_label` | L225 (format) | `HP %.0f / %.0f` | unchanged (`HP` neutral) | numeric format |
-| `hud.level_label` | L229 (format) | `Lv %d  XP %.0f` | unchanged (abbreviation, neutral) | numeric format |
-| `hud.focus` | L233 (format) | `[E] %s` | unchanged — focus name comes from the actor | key hint neutral |
+| `hud.crosshair` | L75 | `+` | — | language-neutral, no key needed |
+| `hud.equipment_title` | L158 (format) | `EQUIPMENT  (%s / %s to close)` | `AUSRÜSTUNG  (%s / %s schließt)` | keys dynamic since 2026-12-18 (registry) |
+| `hud.no_character` | L246 | `(no character)` | `(kein Charakter)` | code-EN only |
+| `hud.body_levels` | L260 (format) | `Lv %d   XP %.0f / %.0f` | unchanged (abbreviation, neutral) | numeric format |
+| `hud.body_hp` | L261 (format) | `HP %.0f / %.0f` | unchanged (`HP` neutral) | numeric format |
+| `hud.weapon_sword` | L265 (format) | `Weapon: Sword  (DMG %.0f)` | `Waffe: Schwert  (SCHADEN %.0f)` | code-EN only |
+| `hud.weapon_none` | L269 | `Weapon: -` | `Waffe: -` | code-EN only |
+| `hud.inventory_title` | L272 | `--- Inventory ---` | `--- Inventar ---` | code-EN only |
+| `hud.item_row` | L284 (format) | `%s  x%d` | unchanged — name comes from `Item.DisplayName` (FText) | numeric format |
+| `hud.inventory_empty` | L289 | `(empty — kill enemies, grab pickups)` | `(leer — besiege Gegner, sammle Beute)` | code-EN only |
+| `hud.control_hints` | L164 (format) | `WASD move · Mouse look · %s attack · %s interact · %s camera · %s sprint · %s inventory` | `WASD Bewegen · Maus Umsehen · %s Angreifen · %s Interagieren · %s Kamera · %s Sprinten · %s Inventar` | keys dynamic since 2026-12-18 (registry) |
+| `hud.hp_label` | L306 (format) | `HP %.0f / %.0f` | unchanged (`HP` neutral) | numeric format |
+| `hud.level_label` | L310 (format) | `Lv %d  XP %.0f` | unchanged (abbreviation, neutral) | numeric format |
+| `hud.focus` | L318 (format) | `[%s] %s` | unchanged — focus name comes from the actor, key from registry since 2026-12-18 | key hint dynamic |
 
 ### D. On-screen messages (`GEngine->AddOnScreenDebugMessage`, player-visible)
 
 | Key | Location | EN (code) | DE (proposal) | Status |
 | --- | --- | --- | --- | --- |
 | `msg.hit` | `Combat/CombatComponent.cpp:209` | `Hit %s (%.0f)` | `Treffer %s (%.0f)` | code-EN only; candidate to fold into `FloatingCombatText` (ADR-010) during migration |
-| `msg.interact_focus` | `Interaction/InteractionComponent.cpp:100` | `Interact: %s` | `Interagieren: %s` | code-EN only |
-| `msg.interact_none` | `Interaction/InteractionComponent.cpp:105` | `Interact: nothing in reach` | `Nichts in Reichweite` | code-EN only |
-| `msg.picked_up` | `World/ItemPickup.cpp:97` (format) | `Picked up: %s x%d` | `Aufgesammelt: %s x%d` | code-EN only |
+| `msg.interact_focus` | `Interaction/InteractionComponent.cpp:106` | `Interact: %s` | `Interagieren: %s` | code-EN only |
+| `msg.interact_none` | `Interaction/InteractionComponent.cpp:112` | `Interact: nothing in reach` | `Nichts in Reichweite` | code-EN only |
+| `msg.picked_up` | `World/ItemPickup.cpp:109` (format) | `Picked up: %s x%d` | `Aufgesammelt: %s x%d` | code-EN only |
 | `msg.checkpoint` | `World/Checkpoint.cpp:68` | `Checkpoint reached` | `Checkpunkt erreicht` | code-EN only; **glossary gap**: `terminology.md` has no entry for checkpoint — add after approval |
 | `msg.anvil_refused` | `Interaction/Anvil.cpp:62` (format) | `Anvil: need %d x %s (have %d) and %d x %s (have %d)` | `Amboss: brauche %d x %s (habe %d) und %d x %s (habe %d)` | code-EN only; also carries `Anvil: no caller` (`:42`), `Anvil: caller has no inventory/progression` (`:50`), `Anvil: could not spend ingredients - no upgrade` (`:97`) |
 | `msg.anvil_upgrade` | `Interaction/Anvil.cpp:126` (format) | `Anvil: upgrade %d bought (-%d x %s, -%d x %s)  DMG %.0f -> %.0f` | `Amboss: Upgrade %d gekauft (-%d x %s, -%d x %s)  SCHADEN %.0f -> %.0f` | code-EN only; the no-sword variant (`:133`) drops the DMG tail |
@@ -113,6 +113,23 @@ Added with the rebinding feature. These are **German in code** (same style as th
 | `bind.camera` | `KeybindSettings.h` | `Kamera wechseln` | `Change camera` | DE in code |
 
 **Update 2026-12-18:** `hud.equipment_title` and `hud.control_hints` no longer hardcode their keys — `UPlayerHudWidget::RefreshControlHints()` reads the current binding from `SAOMMOKeybinds` for the title (`EQUIPMENT  (%s / %s to close)`), the hints line and the `[E]` focus prefix (test `SAOMMOnew.UI.HudControlHintsFollowKeybinds`). What is left for the #32 migration on both strings is the DE/EN translation of the surrounding words, not the key names.
+
+### H. Pause menu — `UI/PauseWidget.cpp` (added by the 2026-12-19 re-audit; German in code, same style as `MainMenuWidget`)
+
+| Key | Location | DE (code) | EN (proposal) | Status |
+| --- | --- | --- | --- | --- |
+| `pause.title` | L84 | `PAUSE` | `PAUSE` | identical in both languages |
+| `pause.hint` | L85 | `Esc – Fortsetzen` | `Esc – Resume` | DE in code |
+| `pause.resume` | L95 (button) | `FORTSETZEN` | `RESUME` | DE in code |
+| `pause.raytrace_note_1` | L107 | `Wechsel wirkt sofort, wenn Raytracing beim Start aktiv war.` | `The change applies immediately if ray tracing was active at startup.` | DE in code |
+| `pause.raytrace_note_2` | L108 | `Sonst wirkt er erst beim nächsten Spielstart.` | `Otherwise it applies on the next game start.` | DE in code |
+| `pause.quit` | L110 (button) | `BEENDEN` | `QUIT` | DE in code |
+| `pause.raytrace_state` | L155 (ternary) | `RAYTRACING: EIN` / `RAYTRACING: AUS` | `RAY TRACING: ON` / `RAY TRACING: OFF` | DE in code |
+
+**Known gaps recorded by the 2026-12-19 re-audit (not enumerated here):**
+
+* `UI/MainMenuWidget.cpp` non-keybind strings (~25 German literals: `SPIELEN`, `BEENDEN`, `EINSTELLUNGEN ANWENDEN`, `DAS ABENTEUER BEGINNT`, `Deine Welt wartet.`, `GRAFIK & AUFLÖSUNG`, the four setting-row labels, the window-mode/quality/render-scale combo options, the status lines, `WELT WIRD GELADEN ...`, `Starting Reach wird geladen ...`). Out of the original §1 scope (HUD/creator/death) — §G covered only its keybind rows. Enumeration deferred to the #32 migration row; needs its own pass.
+* `Enemies/EnemyHealthWidget.cpp` — checked 2026-12-19: no player-visible strings (widget object names only). ✓
 
 ---
 
