@@ -1,6 +1,6 @@
 # PROJECT-STATE — SAOMMOnew (verifizierter Stand)
 
-Date: 2026-10-06 · Status: verifiziert (Build + Tests + Boot-Smoke GRÜN) · Branch: `main`
+Erstellt: 2026-10-06 · Zuletzt verifiziert: 2026-12-19 (Run `20261219-035232`) · Status: verifiziert (Build + Tests + Boot-Smoke + Log-Scan GRÜN) · Branch: `main`
 
 ## Engine / Repo
 - Repo: `help-me-build-SAOMMO`, Branch `main`, in sync mit `origin/main`, Arbeitsbaum sauber vor Edits.
@@ -8,13 +8,14 @@ Date: 2026-10-06 · Status: verifiziert (Build + Tests + Boot-Smoke GRÜN) · Br
 - Installiert: UE 5.8.3 (`C:\Program Files\Epic Games\UE_5.8`, `Build.version` PatchVersion 3). Keine Migration nötig.
 - GameMode: `MainGameMode` (`Config/DefaultEngine.ini` → `GlobalDefaultGameMode`), Startmap `L_StartingReach` (vorhanden, inkl. `L_StartingReach_Ruine`-Variante).
 
-## Nachweise (Run 20261006-234914 + Build 2026-10-06)
-- `Build.bat SAOMMOnewEditor Win64 Development` → `Result: Succeeded` (Target up to date).
-- `Scripts/RunAutomation.ps1 -SkipBuild`: Stufe 1 List GRÜN (17 SAOMMOnew.-Zeilen), Stufe 2 RunTests GRÜN
-  (found=12, Success=12, Fail=0), Stufe 3 Boot-Smoke GRÜN (Bringing World + Engine Initialization),
+## Nachweise (zuletzt: Run 20261219-035232 + Build 2026-12-19)
+- `Build.bat SAOMMOnewEditor Win64 Development` → `Result: Succeeded`.
+- `Scripts/RunAutomation.ps1`: Stufe 1 List GRÜN (41 SAOMMOnew.-Zeilen), Stufe 2 RunTests GRÜN
+  (found=30, Success=30, Fail=0), Stufe 3 Boot-Smoke GRÜN (Bringing World + Engine Initialization),
   Stufe 4 Log-Scan GRÜN (0 Verstöße). Gesamturteil GRÜN.
-- Tests: `SAOMMOnew/Source/SAOMMOnew/Tests/` (9 Dateien: Boot, Checkpoint, Combat, EnemySpawner, Inventory,
-  KillReward, Save, VRInput + TestWorld).
+- Tests: `SAOMMOnew/Source/SAOMMOnew/Tests/` (17 Testdateien: Anvil, Boot, Checkpoint, Combat,
+  EnemyLifecycle, EnemySpawner, HudKeybind, Interact, Inventory, Keybind, KillReward, Pause,
+  PlayerMovement, RayTracing, RebuildWidget, Save, VRInput + Helper `SAOMMOTestWorld.h`).
 
 ## Aktive Systeme (Code-verdrahtet, lesend geprüft)
 - Desktop: `Character/PlayerCharacter` (CameraBoom + FollowCamera, `SetCameraMode` FP/TP, V-Taste),
@@ -45,6 +46,8 @@ Date: 2026-10-06 · Status: verifiziert (Build + Tests + Boot-Smoke GRÜN) · Br
 - Laufzeitnachweise (Sehen/Spielen: Desktopstart, FP/TP-Wechsel, Kampf, Tod, VR mit Headset): TEST AUSSTEHEND —
   siehe Morgen-Checkliste unten.
 - `LOCAL-SETUP.md`-Branchzeile auf `main` korrigiert (24b8cb4); XR-Gate verlangt jetzt HMD-verbunden (Branch fix/xr-gate-requires-hmd).
+- **`L_StartingReach_Ruine` crasht beim Laden als Spielmap** (belegt 2026-12-19: `-game`-Boot, Ensure `Actor->GetLevel() == this` wegen alien `WorldDataLayers`-Actors wie ADR-013, CrashContext `UECC-Windows-5B9268ED486DFC5DC2195B90BB2C00C3`, Log endet im Ensure). Vorbestehend (Map seit Init-Commit `d3747ec` unverändert), ungenutzt (Startmap = `L_StartingReach`, keine Code-/Config-Referenz), Template-Leftover laut ADR-013/014. Fix = Löschen + Neubau nach ADR-013-Rezept → gehört zum Cleanup-Backlog #26 (ADR-014a-Quarantäne, owner-gated); bis dahin diese Map nicht booten.
+- **CoreRedirects-Audit 2026-12-19** (Review-Punkt 6 zu #47): alle 11 `PackageRedirects` (`DefaultEngine.ini:121-131`) haben ihre OldName-Dateien auf der Platte, aber KEINE NewName-Ziele (Content-Rename wurde revertiert, ADR-014/Widerspruchstagebuch 13; `IMC_Player` nie existiert). Referenzen auf OldName-Pakete nur in `BP_SAOMMOGameMode.uasset`, `L_StartingReach_Ruine.umap` und `Lvl_ThirdPerson.umap` → die Redirects leiten auf fehlende Pakete um und erzeugen so das dokumentierte stillschweigende Native-Fallback (ADR-014, beabsichtigt). Class-/Struct-/Enum-Redirects sind gültig (Ziele existieren nativ: `MainGameMode` etc., `FInventoryItem`, `FInputFrame`, `EItemType`, `EInputDevice`, `ECameraMode`, `EEnemyState`). Ergebnis: **nichts geändert** — Aufräumen ändert das Laufzeitverhalten der Template-/Ruine-Assets und ist owner-gated (#26 / ADR-014a); erläuternder Kommentar am `[CoreRedirects]`-Block ergänzt.
 
 ## S04-Desktop-Audit (A01-Bestand 2026-10-07, Branch docs/s04-desktop-audit)
 - P01 Bewegung: verdrahtet (`PlayerCharacter::OnMove`, IA_Move + WASD-Fallback, Walk 400 / Sprint 650).
@@ -184,7 +187,7 @@ Date: 2026-10-06 · Status: verifiziert (Build + Tests + Boot-Smoke GRÜN) · Br
 
 ## S33–S48-Audit (A01-Bestand 2026-10-11, Branch docs/s33-s48-rest-audit)
 - S33 Creator: VORHANDEN (Widget + CharacterSave-Slot, C-Taste).
-- S34 Menüs: TEILWEISE (HUD ja; Hauptmenü unfertig/schwarz; Pause-Menü fehlt) — D22 offen.
+- S34 Menüs: TEILWEISE (HUD ja; Hauptmenü rendert seit 2026-12-18 — RebuildWidget-Fix, Screenshot `menu_printwindow.png`; Pause-Menü vorhanden und rendert seit 2026-10-11, Sichtnachweis `fix2_pause.png`) — D22 (Menü-Umfang/Design) offen.
 - S35 Bosse: FEHLT — BLOCKIERT (D23).
 - S36–S38 Handel/Crafting/Gruppen: FEHLEN, zusätzlich OPTIONAL — keine Entscheidung, kein Bau.
 - S39 Animation: FEHLT im Live-Modul (nur Variant-Templates) — Inhaltsarbeit, kein Bug.
@@ -305,7 +308,7 @@ Date: 2026-10-06 · Status: verifiziert (Build + Tests + Boot-Smoke GRÜN) · Br
 ## Wiedereinstiegspunkt (Master-Prompt-Betrieb)
 - Branch: fix/interact-routing-testable (20bc2dd), Baum sauber, Stand 2026-10-11.
 - Naechstes: Sicht-Test Paket 7 (Panel bei I, E am Pickup im Osten) durch Nutzer; danach Push-Entscheidung fuer 9 offene Branches.
-- Wichtigste offene Bugs: Menue schwarz (L_MainMenu, Ursache unbewiesen), Panel-Sicht unbestaetigt.
+- Wichtigste offene Bugs: Menue schwarz (L_MainMenu) — **behoben 2026-12-18, Ursache `RebuildWidget`-Reihenfolge, s. UI-Rendering-Fix unten**; Panel-Sicht unbestaetigt — **seit 2026-12-18 per PrintWindow belegt** (`fix3_inventory.png`, `final_inventory.png`).
 - Verifikation: RunAutomation (Build+14 Tests+Boot) als Standard; Paket per UAT nach C:/SAOMMO-Builds; Verknuepfung auf Desktop.
 
 
@@ -382,5 +385,5 @@ Date: 2026-10-06 · Status: verifiziert (Build + Tests + Boot-Smoke GRÜN) · Br
 - Ursache: eine externe Session hatte am 2026-12-18 16:33 in `VR/VRCharacter.h/.cpp` begonnen (Deklarationen fuer HandleInteractKey/OnInteract/GetActorEyesViewPoint, InteractionComponent-Anlage, IA_Interact-Finder) und danach stillgestanden; die halbfertige Datei machte den Build mit LNK2001 (AVRCharacter::GetActorEyesViewPoint, virtueller Override ohne Definition) kaputt - Run 20261218-225205 Stufe 0 ROT, waehrend Stufen 1-4 (29/29) gruen blieben.
 - Umgesetzt (ADR-020): die drei fehlenden Definitionen ergaenzt (OnInteract mit Key-State-Routing aus KeybindSettings wie der Desktop-Pawn, HandleInteractKey public fuer Tests, GetActorEyesViewPoint liefert die VRCamera), IA_Interact als sechste Aktion an ETriggerEvent::Started gebunden, Smoke-Zeile `VR input: ... interact=%d` erweitert. Kein VR-Tuning: gleiche Component-Defaults (350 cm, ECC_Visibility) wie am Desktop.
 - Tests 30/30 (Run 20261219-035232, alle 5 Stufen GRUEN, Log-Scan 0 Verstoesse): neu `SAOMMOnew.VR.InteractRouting` (Component vorhanden, E/I als Safe-No-Op auf besessenem Bare-World-Pawn, Augen = HMD-Kamera und != Kapselursprung), erweitert `SAOMMOnew.Input.VRDesktopFallback` (IA_Interact geladen, einmal gebunden, Started). Desktop-Regression `SAOMMOnew.Desktop.InteractRouting` weiterhin Success.
-- Nicht behauptet (ADR-020 �E): kein Live-Headset-Lauf (kein HMD in der Umgebung), keine VR-Controller-Geste, Trace-E2E im Bare-World nicht moeglich (Engine-Limit, s. SAOMMOInteractTests), Key-State-Routing von OnInteract nur ueber Live-Logs belegt (`SAOMMO input: VR OnInteract fired`).
+- Nicht behauptet (ADR-020 §E): kein Live-Headset-Lauf (kein HMD in der Umgebung), keine VR-Controller-Geste, Trace-E2E im Bare-World nicht moeglich (Engine-Limit, s. SAOMMOInteractTests), Key-State-Routing von OnInteract nur ueber Live-Logs belegt (`SAOMMO input: VR OnInteract fired`).
 - Doku: `ki integration/ADR-020-vr-interaction.md`; die alte Lueckenzeile (nur Desktop-E) in diesem Dokument ist auf 2026-12-19 aktualisiert.

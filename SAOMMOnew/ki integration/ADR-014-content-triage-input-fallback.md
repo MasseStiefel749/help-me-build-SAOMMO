@@ -81,3 +81,8 @@ and adds facts:
   native `MainGameMode` global — harmless today because native is the
   intended mode). Cleanup decision: backlog #26 (needs owner approval;
   ADR-014a quarantine stands until then).
+  **2026-12-19 evidence update (worse than the GameMode note alone): a
+  direct `-game` boot of the map crashes** - ensure `Actor->GetLevel() ==
+  this` (alien `WorldDataLayers` reference, the ADR-013 pattern), crash
+  folder `UECC-Windows-5B9268ED486DFC5DC2195B90BB2C00C3`, log ends at the
+  ensure. Same owner-gated cleanup (#26); do not boot the map until then.
