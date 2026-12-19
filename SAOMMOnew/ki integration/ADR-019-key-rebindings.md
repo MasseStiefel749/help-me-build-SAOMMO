@@ -95,6 +95,8 @@ Mouse buttons are bindable (Attack defaults to LMB); the mouse wheel is delibera
 
 Gamepad capture, VR-hand bindings, the stale `CoreRedirects` cleanup, and a live "rebound key fires the action" integration test. (The stale `E / I` HUD string was closed on 2026-12-18, see §G.)
 
+CoreRedirects audit (2026-12-19): all 11 `PackageRedirects` OldName assets exist on disk, none of the NewName targets ever did (the content rename was reverted - ADR-014, Widerspruchstagebuch 13). The only references to the OldName packages live in legacy/template assets (`BP_SAOMMOGameMode.uasset`, `L_StartingReach_Ruine.umap`, `Lvl_ThirdPerson.umap`), where the redirects route loads to missing packages and thereby produce the documented silent fallback to the native `MainGameMode` (ADR-014 - intended). Class/Struct/Enum redirects are valid (targets exist as native types: `MainGameMode` et al., `FInventoryItem`, `FInputFrame`, `EItemType`, `EInputDevice`, `ECameraMode`, `EEnemyState`). Nothing was changed: cleanup would alter runtime behavior of legacy assets and stays owner-gated (backlog #26 / ADR-014a quarantine); an explanatory comment was added at the `[CoreRedirects]` block instead.
+
 ## Revert
 
 Delete `Core/KeybindSettings.*` and `Tests/SAOMMOKeybindTests.cpp`, revert the four call sites (`BuildFallbackMapping`, both `EnsureSprintMapping`s, `OnInteract`), drop the `RefreshKeybinds`/`RefreshSprintKeybind` pair, and remove the STEUERUNG block plus the capture overrides from `MainMenuWidget`. No balance, lore or visual direction changes.
